@@ -33,7 +33,7 @@ Le numéro affiché dans Options est `VERSION`, dans `js/app.js`.
 - `js/store.js` : sauvegarde, export et import
 - `js/app.js` : écrans
 - `js/guide.js` : étapes du guide et conflits entre voisins
-- `js/prep.js` : fiche de mise en place selon les extensions
+- `js/prep.js` : pièces et cartes à donner à chacun
 - `js/seats.js` : placement des joueurs autour de la table
 - `js/sources.js`, `js/effects.js` : origine des points et effets des cartes
 - `js/art.js` : illustrations originales

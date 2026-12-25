@@ -373,24 +373,14 @@ test('effets : fiches complètes, dessins connus, filtrées par extension', () =
   assert.equal(effectsOf(GROUPS.find((g) => g.id === 'violette'), []).length, 5);
 });
 
-test('mise en place : nombres selon les joueurs et les extensions', () => {
-  const find = (n, ext) => Object.fromEntries(prepList(n, ext).flatMap((x) => x.items).map((x) => [x.id, x]));
-  const all = ['leaders', 'cities', 'armada', 'edifice'];
-  assert.deepEqual(Object.keys(find(3, [])), ['ages', 'guild', 'mix', 'bank', 'wonder', 'coins', 'hand']);
-  for (let n = 3; n <= 7; n++) assert.match(find(n, []).guild.title, new RegExp(`^${n + 2} `));
-  assert.deepEqual([3, 4, 5, 6, 7].map((n) => parseInt(find(n, ['edifice']).pawns.title)), [2, 3, 3, 4, 5]);
-  assert.deepEqual([[], ['cities'], ['armada'], all].map((e) => parseInt(find(5, e).hand.title)), [7, 8, 8, 9]);
-  assert.deepEqual([find(4, []).coins.title, find(4, ['leaders']).coins.title], ['3 pièces', '6 pièces']);
-  assert.match(find(3, ['armada']).navy.text, /5 cartes marquées 4\+/);
-  assert.doesNotMatch(find(4, ['armada']).navy.text, /marquées/);
-  assert.equal(find(4, ['edifice']).debt.title, 'Les dettes');
-  assert.match(find(4, all).debt.title, /Diplomatie/);
-  for (const x of Object.values(find(7, all))) assert.ok(ART[x.art.split(':')[0]] && x.title && x.text, x.id);
-});
-
-test('mise en place : cases cochées conservées, anciennes parties acceptées', () => {
-  const g = game(3); g.prep = ['ages', 'ages', 'coins', 7, '<b>'];
-  assert.deepEqual(cleanGame(g).prep, ['ages', 'coins']);
-  delete g.prep;
-  assert.deepEqual(cleanGame(g).prep, []);
+test('mise en place : pièces et cartes par joueur selon les extensions', () => {
+  const nums = (...ext) => prepList(ext).map((x) => x.n);
+  assert.deepEqual(nums(), [3, 7]);
+  assert.deepEqual(nums('edifice'), [3, 7]);
+  assert.deepEqual(nums('cities'), [3, 8]);
+  assert.deepEqual(nums('armada'), [3, 8]);
+  assert.deepEqual(nums('leaders'), [6, 4, 7]);
+  assert.deepEqual(nums('leaders', 'cities', 'armada', 'edifice'), [6, 4, 9]);
+  assert.equal(guideSteps(['leaders', 'cities'])[0].text, 'Chacun : 6 pièces, 4 leaders, 8 cartes');
+  for (const x of prepList(['leaders'])) assert.ok(ART[x.art]);
 });

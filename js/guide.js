@@ -10,7 +10,7 @@ export const turns = (ext) => 6 + ext.includes('cities') + ext.includes('armada'
 export function guideSteps(ext) {
   const has = (e) => ext.includes(e), steps = [];
   const add = (key, title, text, more) => steps.push({ key, title, text, more });
-  add('setup', 'Mise en place', 'Préparez la table', []);
+  add('setup', 'Mise en place', `Chacun : ${has('leaders') ? '6 pièces, 4 leaders' : '3 pièces'}, ${turns(ext) + 1} cartes`, []);
   if (has('leaders')) add('draft', 'Avant de jouer', 'Choisissez vos 4 leaders', ['Gardez un leader, passez les autres à droite, et recommencez jusqu’à en avoir quatre.', 'Chacun commence avec 6 pièces au lieu de 3.']);
   ROMAN.forEach((r, i) => {
     const n = i + 1, age = 'Âge ' + r, side = i === 1 ? 'droite' : 'gauche', t = turns(ext);

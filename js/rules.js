@@ -73,7 +73,7 @@ export const RULES = [
   { title: 'Mise en place', body: [
     ['Garde les cartes dont le nombre de joueurs minimum convient à votre table.', 'À l’Âge III, ajoute au hasard autant de cartes violettes que de joueurs, plus 2.', 'Chacun reçoit une Merveille au hasard et choisit sa face, Jour ou Nuit.', 'Chacun prend 3 pièces (6 avec Leaders).'],
     'La face Jour est conseillée pour les premières parties.',
-    'Avec le guide de partie, une fiche à cocher s’affiche au lancement : elle liste ce qu’il faut préparer selon vos extensions et votre nombre.'] },
+    'Avec le guide de partie, l’app rappelle au lancement combien de pièces et de cartes donner à chacun.'] },
   { title: 'Un tour', body: [
     'Chaque Âge commence avec 7 cartes en main et dure 6 tours. Tout le monde joue en même temps.',
     ['Choisis une carte, face cachée.', 'Révélez et jouez vos cartes ensemble.', 'Passe le reste de ta main : à gauche aux Âges I et III, à droite à l’Âge II.'],

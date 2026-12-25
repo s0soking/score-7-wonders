@@ -19,9 +19,7 @@ export function newGame(players, extensions, teams = false) {
     // Détail des jetons militaires, ou null si le total est tapé au pavé. Le score reste dans entries.mil.
     tokens: players.map(() => null),
     // Guide : étape en cours, et conflits militaires réglés pour chaque Âge.
-    step: 'setup', wars: [null, null, null], seas: [null, null, null],
-    // Mise en place : éléments déjà cochés.
-    prep: []
+    step: 'setup', wars: [null, null, null], seas: [null, null, null]
   };
 }
 
@@ -112,8 +110,7 @@ export function cleanGame(g) {
     extensions: Object.keys(EXTENSIONS).filter((e) => g.extensions.includes(e)),
     teams: g.teams === true && (players.length === 4 || players.length === 6),
     players, entries, tokens,
-    step: typeof g.step === 'string' ? g.step.slice(0, 12) : '', wars: cleanWars(g.wars, players.length), seas: cleanSeas(g.seas, players.length),
-    prep: Array.isArray(g.prep) ? [...new Set(g.prep.filter((x) => typeof x === 'string' && /^[a-z]{1,10}$/.test(x)))].slice(0, 30) : []
+    step: typeof g.step === 'string' ? g.step.slice(0, 12) : '', wars: cleanWars(g.wars, players.length), seas: cleanSeas(g.seas, players.length)
   };
 }
 

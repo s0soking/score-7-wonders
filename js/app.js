@@ -269,28 +269,15 @@ function guideBar(g) {
     iconButton('back', 'Étape précédente', () => move(-1), { disabled: i === 0 }),
     h('button', { type: 'button', class: 'now', 'data-k': 'g-now', 'aria-label': `${step.title}, ${step.text}. Détails`, onclick: () => (step.key === 'setup' ? showPrep(g) : showStep(g)) },
       h('b', null, step.title), h('small', null, settled ? step.text + ' : réglés' : step.text)),
-    step.key === 'setup' && h('button', { type: 'button', class: 'ghost', 'data-k': 'g-prep', onclick: () => showPrep(g) }, 'Voir la liste'),
     war >= 0 && h('button', { type: 'button', class: settled ? 'ghost' : 'solid', 'data-k': 'g-war', onclick: () => (sea ? askSea : askWar)(g, war, move) }, settled ? 'Revoir' : 'Régler'),
     i < steps.length - 1 && h('button', { type: 'button', class: war >= 0 && !settled ? 'ghost' : 'solid', 'data-k': 'g-next', onclick: () => move(1) }, war >= 0 && !settled ? 'Passer' : 'Suite'));
 }
 
-// Fiche de mise en place. On peut la fermer sans tout cocher.
+// Rappel de mise en place : ce que chaque joueur reçoit.
 function showPrep(g) {
-  const groups = prepList(g.players.length, g.extensions), all = groups.flatMap((x) => x.items), count = h('p', { class: 'dim', 'aria-live': 'polite' });
-  const tell = () => { const n = all.filter((x) => g.prep.includes(x.id)).length; count.textContent = n === all.length ? 'Tout est prêt.' : `${n} sur ${all.length}. Touche une ligne pour la cocher.`; };
-  const line = (x) => {
-    const [name, n] = x.art.split(':');
-    const b = h('button', { type: 'button', class: 'prep-line', role: 'checkbox', 'data-k': 'prep-' + x.id, 'aria-checked': String(g.prep.includes(x.id)), onclick: () => {
-      const on = !g.prep.includes(x.id);
-      g.prep = on ? [...g.prep, x.id] : g.prep.filter((y) => y !== x.id);
-      b.setAttribute('aria-checked', String(on)); touch(g); tell();
-    } }, art(name, n, 38), h('span', null, h('b', null, x.title), h('small', null, x.text)), h('i', { 'aria-hidden': 'true' }));
-    return b;
-  };
-  tell();
-  const d = openDialog('Mise en place', h('div', null, count, h('div', { class: 'prep' }, groups.map((x) => h('section', null, h('h3', null, x.title), x.items.map(line))))), [
-    { label: 'C’est prêt', kind: 'solid', act: () => { if (g.step === 'setup') { const { steps } = guideAt(g); g.step = steps[1].key; touch(g); render(); } } },
-    { label: 'Fermer' }
+  const d = openDialog('Pour chaque joueur', h('ul', { class: 'prep' }, prepList(g.extensions).map((x) => h('li', { 'data-k': 'prep-' + x.id },
+    art(x.art, '', 52), h('b', null, String(x.n)), h('span', null, x.text, x.note && h('small', null, x.note))))), [
+    { label: 'C’est prêt', kind: 'solid', act: () => { if (g.step === 'setup') { g.step = guideAt(g).steps[1].key; touch(g); render(); } } }
   ]);
   d.classList.add('prep-box');
 }
