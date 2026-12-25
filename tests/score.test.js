@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bestScience, results, leaderboard, activeCategories } from '../js/score.js';
 import { newGame, exportText, parseImport, mergeGames, cleanGame, unsaved, shouldRemind } from '../js/store.js';
-import { WONDERS, drawWonders, shuffle, tokenPoints } from '../js/score.js';
+import { WONDERS, drawWonders, tokenPoints } from '../js/score.js';
 import { INFO } from '../js/rules.js';
 import { CATEGORIES } from '../js/score.js';
 
@@ -167,10 +167,14 @@ test('tirage : Merveilles différentes, limitées aux extensions activées, avec
   assert.ok(!drawWonders(7, [], ['Rhodes']).some((d) => d.wonder === 'Rhodes'));
 });
 
-test('tirage des places : équitable, personne ne disparaît', () => {
-  const first = { a: 0, b: 0, c: 0 };
-  for (let k = 0; k < 6000; k++) { const s = shuffle(['a', 'b', 'c']); assert.equal(new Set(s).size, 3); first[s[0]]++; }
-  for (const n of Object.values(first)) assert.ok(n > 1800 && n < 2200, JSON.stringify(first));
+test('tirage : équitable, chaque Merveille a la même chance pour le premier joueur', () => {
+  const n = {};
+  for (let k = 0; k < 7000; k++) { const w = drawWonders(3, [])[0].wonder; n[w] = (n[w] || 0) + 1; }
+  assert.equal(Object.keys(n).length, 7);
+  let day = 0;
+  for (let k = 0; k < 2000; k++) day += drawWonders(7, []).filter((d) => d.side === 'jour').length;
+  assert.ok(day > 6600 && day < 7400, 'jour : ' + day);
+  for (const x of Object.values(n)) assert.ok(x > 850 && x < 1150, JSON.stringify(n));
 });
 
 test('jetons militaires : somme, export, et anciennes parties sans détail', () => {

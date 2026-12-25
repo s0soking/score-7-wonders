@@ -1,4 +1,4 @@
-import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, TOKEN_VALUES, WONDERS, activeCategories, drawWonders, shuffle, tokenPoints, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
+import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, TOKEN_VALUES, WONDERS, activeCategories, drawWonders, tokenPoints, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
 import { newGame, load, save, storage, SIDES, exportText, parseImport, mergeGames, unsaved, shouldRemind, loadPhoto, savePhoto } from './store.js';
 import { INFO, RULES, BOOKLETS } from './rules.js';
 import { watchUpdates, updateReady, applyUpdate, checkUpdate } from './update.js';
@@ -384,7 +384,6 @@ function setupProblem() {
 // Tirage pour toute la table, d'un seul coup.
 function drawAll() {
   const s = ui.setup;
-  if (data.drawSeats) s.players = shuffle(s.players);
   drawWonders(s.players.length, s.extensions).forEach((d, i) => Object.assign(s.players[i], d));
   s.drawn = true;
   render();
@@ -417,10 +416,8 @@ function setupScreen() {
     h('div', { class: 'cols' },
       h('div', { class: 'players panel scroll' },
         h('div', { class: 'draw' }, h('h2', null, 'Joueurs autour de la table'),
-          h('button', { type: 'button', class: 'chip', 'data-k': 'seats', 'aria-pressed': String(data.drawSeats), 'aria-label': 'Tirer aussi l’ordre des places', onclick: () => { data.drawSeats = !data.drawSeats; persist(); render(); } }, 'Places aussi'),
           h('button', { type: 'button', class: 'ghost', 'data-k': 'draw', onclick: drawAll }, icon(ICONS.dice, 24, 2.2), ui.setup.drawn ? 'Relancer' : 'Tirer au sort')),
-        h('p', { class: 'dim' }, data.drawSeats ? 'Asseyez-vous dans l’ordre de la liste, en tournant vers la gauche.'
-          : 'Garde l’ordre des places : l’app saura qui est voisin de qui pour les cartes violettes.'),
+        h('p', { class: 'dim' }, 'Tire les Merveilles au sort, ou choisis-les une par une.'),
         h('datalist', { id: 'known' }, known.map((n) => h('option', { value: n }))),
         players.map((p, i) => {
           const who = tidy(p.name) || 'joueur ' + (i + 1);

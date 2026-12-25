@@ -14,7 +14,7 @@ export const WONDERS = [
   { name: 'Pétra', ext: 'cities' }, { name: 'Rome', ext: 'leaders' }, { name: 'Syracuse', ext: 'armada' }, { name: 'Ur', ext: 'edifice' }
 ];
 
-export function shuffle(list, random = Math.random) {
+function shuffle(list, random = Math.random) {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));

@@ -198,7 +198,7 @@ option,optgroup{background:#1E1E21;color:#F2F2F4}
 
 /* Tirage au sort et jetons militaires */
 .draw{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:-8px}.draw h2{flex:1;min-width:0}
-.draw .ghost{display:flex;align-items:center;gap:8px;flex-shrink:0}.draw .chip{flex-shrink:0}.draw svg{width:20px;height:20px}
+.draw .ghost{display:flex;align-items:center;gap:8px;flex-shrink:0}.draw svg{width:20px;height:20px}
 .title:has(.modes){flex-wrap:wrap}.title:has(.modes)>div:first-child{flex:1}
 .modes{flex-basis:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .symbol .token{flex:none;width:32px;height:32px;border-radius:50%;background:#5A2A2E;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;color:#F2F2F4}

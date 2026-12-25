@@ -18,9 +18,9 @@ export function newGame(players, extensions) {
   };
 }
 
-// drawSeats : le tirage mélange aussi les places. milPad : conflits militaires saisis au pavé.
+// milPad : conflits militaires saisis au pavé.
 // lockExt : extensions figées une fois la partie lancée. digits : police des grands chiffres. lastExport : date du dernier fichier de sauvegarde.
-const empty = () => ({ format: FORMAT, games: [], glass: false, digits: 'marcellus', lastExport: '', lockExt: true, drawSeats: false, milPad: false });
+const empty = () => ({ format: FORMAT, games: [], glass: false, digits: 'marcellus', lastExport: '', lockExt: true, milPad: false });
 export const SIDES = { '': 'Face', jour: 'Jour', nuit: 'Nuit' };
 
 // `ok` passe à false si le navigateur refuse d'enregistrer : l'app l'affiche au lieu de perdre les scores en silence.
@@ -33,7 +33,7 @@ export function load() {
     if (!text) return empty();
     const data = JSON.parse(text);
     return { ...empty(), games: data.games.map(cleanGame), glass: data.glass === true, lockExt: data.lockExt !== false,
-      drawSeats: data.drawSeats === true, milPad: data.milPad === true,
+      milPad: data.milPad === true,
       digits: data.digits === 'commissioner' ? 'commissioner' : 'marcellus', lastExport: isDate(data.lastExport) ? data.lastExport : '' };
   } catch (e) {
     // Des données illisibles sont mises de côté, jamais écrasées.
@@ -45,7 +45,7 @@ export function load() {
 
 export function save(data) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ format: FORMAT, games: data.games, glass: data.glass, digits: data.digits, lastExport: data.lastExport, lockExt: data.lockExt, drawSeats: data.drawSeats, milPad: data.milPad }));
+    localStorage.setItem(KEY, JSON.stringify({ format: FORMAT, games: data.games, glass: data.glass, digits: data.digits, lastExport: data.lastExport, lockExt: data.lockExt, milPad: data.milPad }));
     storage.ok = true;
   } catch {
     storage.ok = false;
