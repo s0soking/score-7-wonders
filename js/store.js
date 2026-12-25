@@ -11,12 +11,14 @@ export function newGame(players, extensions) {
     updated: new Date().toISOString(),
     finished: false,
     extensions: [...extensions],
-    players: players.map(({ name, wonder }) => ({ name, wonder })),
+    players: players.map(({ name, wonder, side }) => ({ name, wonder, side: side || '' })),
     entries: Object.fromEntries(CATEGORIES.map((c) => [c.id, players.map(() => null)]))
   };
 }
 
-const empty = () => ({ format: FORMAT, games: [], glass: false });
+// digits : police des grands chiffres. lastExport : date du dernier fichier de sauvegarde.
+const empty = () => ({ format: FORMAT, games: [], glass: false, digits: 'marcellus', lastExport: '' });
+export const SIDES = { '': 'Face', jour: 'Jour', nuit: 'Nuit' };
 
 // `ok` passe à false si le navigateur refuse d'enregistrer : l'app l'affiche au lieu de perdre les scores en silence.
 export const storage = { ok: true };
@@ -27,7 +29,8 @@ export function load() {
     text = localStorage.getItem(KEY);
     if (!text) return empty();
     const data = JSON.parse(text);
-    return { ...empty(), games: data.games.map(cleanGame), glass: data.glass === true };
+    return { ...empty(), games: data.games.map(cleanGame), glass: data.glass === true,
+      digits: data.digits === 'commissioner' ? 'commissioner' : 'marcellus', lastExport: isDate(data.lastExport) ? data.lastExport : '' };
   } catch (e) {
     // Des données illisibles sont mises de côté, jamais écrasées.
     try { if (text) localStorage.setItem(KEY + '-illisible-' + Date.now(), text); } catch {}
@@ -38,7 +41,7 @@ export function load() {
 
 export function save(data) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ format: FORMAT, games: data.games, glass: data.glass }));
+    localStorage.setItem(KEY, JSON.stringify({ format: FORMAT, games: data.games, glass: data.glass, digits: data.digits, lastExport: data.lastExport }));
     storage.ok = true;
   } catch {
     storage.ok = false;
@@ -68,7 +71,7 @@ export function cleanGame(g) {
   if (!Array.isArray(g.players) || g.players.length < MIN_PLAYERS || g.players.length > MAX_PLAYERS) bad('nombre de joueurs incorrect');
   const players = g.players.map((p) => {
     if (typeof p?.name !== 'string' || !p.name.trim() || typeof p.wonder !== 'string') bad('joueur incomplet');
-    return { name: p.name.trim().slice(0, 24), wonder: p.wonder.slice(0, 40) };
+    return { name: p.name.trim().slice(0, 24), wonder: p.wonder.slice(0, 40), side: p.side === 'jour' || p.side === 'nuit' ? p.side : '' };
   });
   if (!Array.isArray(g.extensions)) bad('extensions manquantes');
   const int = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
@@ -93,6 +96,15 @@ export function cleanGame(g) {
     extensions: Object.keys(EXTENSIONS).filter((e) => g.extensions.includes(e)),
     players, entries
   };
+}
+
+// Parties terminées (ou corrigées) depuis le dernier export.
+export const unsaved = (data) => data.games.filter((g) => g.finished && g.updated > data.lastExport);
+
+// Rappel d'export : dès 3 parties non sauvegardées, ou une seule si elle attend depuis 2 semaines.
+export function shouldRemind(data, now = Date.now()) {
+  const list = unsaved(data);
+  return list.length >= 3 || list.some((g) => now - Date.parse(g.updated) > 14 * 864e5);
 }
 
 export function parseImport(text) {

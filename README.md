@@ -6,7 +6,7 @@ App web installable sur iPad, qui marche hors ligne. Projet personnel, sans lien
 ## Tes données
 
 Les noms, les scores et la photo de fond restent sur l'iPad. Rien n'est envoyé, et ce dépôt n'en contient aucun.
-L'export (Palmarès, puis Réglages) crée un fichier de sauvegarde à garder de ton côté : ne le dépose pas ici.
+L'export (Options, puis Sauvegarde) crée un fichier de sauvegarde à garder de ton côté : ne le dépose pas ici.
 
 ## Règles retenues
 
@@ -27,10 +27,13 @@ npm test
 ```
 
 `npm run version` est à lancer après chaque modification : sans lui, les iPad déjà installés gardent l'ancienne version.
+Le numéro affiché dans Options est `VERSION`, dans `js/app.js`.
 
 - `js/score.js` : calcul des points
 - `js/store.js` : sauvegarde, export et import
 - `js/app.js` : écrans
+- `js/rules.js` : règles et explications affichées
+- `js/update.js` : détection des mises à jour
 - `sw.js` : mode hors ligne
 
 Polices Commissioner et Marcellus sous licence SIL Open Font License, voir `fonts/`.

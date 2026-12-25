@@ -1,9 +1,12 @@
 import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, activeCategories, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
-import { newGame, load, save, storage, exportText, parseImport, mergeGames, loadPhoto, savePhoto } from './store.js';
+import { newGame, load, save, storage, SIDES, exportText, parseImport, mergeGames, unsaved, shouldRemind, loadPhoto, savePhoto } from './store.js';
+import { INFO, RULES, BOOKLETS } from './rules.js';
+import { watchUpdates, updateReady, applyUpdate, checkUpdate } from './update.js';
 import { h, icon, openDialog } from './dom.js';
 
 const WONDERS = ['Alexandrie', 'Babylone', 'Éphèse', 'Gizeh', 'Halicarnasse', 'Olympie', 'Rhodes'];
-const MORE_WONDERS = ['Byzance', 'Carthage', 'Pétra', 'Syracuse', 'Ur'];
+const MORE_WONDERS = ['Abou Simbel', 'Byzance', 'Carthage', 'Pétra', 'Rome', 'Syracuse', 'Ur'];
+const VERSION = '1.1';
 const OTHER = 'Autre merveille';
 
 const SYMBOLS = [
@@ -12,6 +15,21 @@ const SYMBOLS = [
   ['Tablette', 'M7 27V12a9 8 0 0 1 18 0v15zM12 14h8M12 19h8', 'tablette'],
   ['Au choix', 'M16 4l3.500 8.500L28 16l-8.500 3.500L16 28l-3.500-8.500L4 16l8.500-3.500z']
 ];
+
+const ICONS = {
+  home: 'M3 10.500L12 3l9 7.500V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  gear: 'M12.220 2h-.440a2 2 0 0 0-2 2v.180a2 2 0 0 1-1 1.730l-.430.250a2 2 0 0 1-2 0l-.150-.080a2 2 0 0 0-2.730.730l-.220.380a2 2 0 0 0 .730 2.730l.150.100a2 2 0 0 1 1 1.720v.510a2 2 0 0 1-1 1.740l-.150.090a2 2 0 0 0-.730 2.730l.220.380a2 2 0 0 0 2.730.730l.150-.080a2 2 0 0 1 2 0l.430.250a2 2 0 0 1 1 1.730V20a2 2 0 0 0 2 2h.440a2 2 0 0 0 2-2v-.180a2 2 0 0 1 1-1.730l.430-.250a2 2 0 0 1 2 0l.150.080a2 2 0 0 0 2.730-.730l.220-.390a2 2 0 0 0-.730-2.730l-.150-.080a2 2 0 0 1-1-1.740v-.500a2 2 0 0 1 1-1.740l.150-.090a2 2 0 0 0 .730-2.730l-.220-.380a2 2 0 0 0-2.730-.730l-.150.080a2 2 0 0 1-2 0l-.430-.250a2 2 0 0 1-1-1.730V4a2 2 0 0 0-2-2zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6',
+  update: 'M12 3v12M7 10.500l5 5 5-5M4 20h16',
+  info: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v5.500M12 7.500v.010',
+  board: 'M7 4h10v5a5 5 0 0 1-10 0zM7 5.500H4V7a3 3 0 0 0 3 3M17 5.500h3V7a3 3 0 0 1-3 3M12 14v5M8 20h8',
+  book: 'M12 6.500C10 4.800 7 4.500 3 4.500v14c4 0 7 .300 9 2 2-1.700 5-2 9-2v-14c-4 0-7 .300-9 2zM12 6.500v14',
+  plus: 'M12 5v14M5 12h14',
+  play: 'M7 4.500l12 7.500-12 7.500z',
+  jour: 'M8 5a3 3 0 1 0 0 6a3 3 0 1 0 0-6M8 1v1.200M8 13.800V15M1 8h1.200M13.800 8H15M3 3l.900.900M12.100 12.100l.900.900M13 3l-.900.900M3.900 12.100L3 13',
+  nuit: 'M13.500 9.700A6 6 0 1 1 6.300 2.500a5 5 0 0 0 7.200 7.200z'
+};
+const iconButton = (name, label, onclick, extra) => h('button', { type: 'button', class: 'ghost iconic', 'data-k': 'i-' + name, 'aria-label': label, title: label, onclick, ...extra }, icon(ICONS[name], 24, 1.8));
+const sideIcon = (side) => side && icon(ICONS[side], 16, 1.5);
 
 const HINTS = {
   coin: '3 pièces valent 1 point. Les pièces départagent aussi les égalités.',
@@ -32,7 +50,7 @@ function rowLabel(g, c) {
 }
 
 const data = load();
-const ui = { screen: '', gameId: null, cat: 'mil', p: 0, fresh: true, minus: false, setup: null };
+const ui = { screen: '', gameId: null, cat: 'mil', p: 0, fresh: true, minus: false, setup: null, rule: 0 };
 
 const running = () => data.games.find((g) => !g.finished);
 const finished = () => data.games.filter((g) => g.finished).sort((a, b) => b.date.localeCompare(a.date));
@@ -54,7 +72,7 @@ function touch(g) { g.updated = new Date().toISOString(); persist(); }
 // ---------- Navigation ----------
 
 const app = document.getElementById('app');
-const screens = { sheet: sheetScreen, setup: setupScreen, board: boardScreen };
+const screens = { home: homeScreen, rules: rulesScreen, sheet: sheetScreen, setup: setupScreen, board: boardScreen };
 
 function render() {
   const key = app.contains(document.activeElement) ? document.activeElement.dataset.k : null;
@@ -68,17 +86,71 @@ function go(screen) {
   app.replaceChildren();
   render();
 }
-function openSheet(g) {
-  Object.assign(ui, { gameId: g.id, cat: 'mil', p: 0, fresh: true, minus: false });
+function openSheet(g, samePlace) {
+  Object.assign(ui, { gameId: g.id, fresh: true, minus: false }, !(samePlace && ui.gameId === g.id) && { cat: 'mil', p: 0 });
   go('sheet');
 }
 function openSetup() {
   const last = data.games.length ? [...data.games].sort((a, b) => b.date.localeCompare(a.date))[0] : null;
   ui.setup = {
-    players: last ? last.players.map((p) => ({ name: p.name, wonder: '' })) : Array.from({ length: MIN_PLAYERS }, () => ({ name: '', wonder: '' })),
+    players: last ? last.players.map((p) => ({ name: p.name, wonder: '', side: '' })) : Array.from({ length: MIN_PLAYERS }, () => ({ name: '', wonder: '', side: '' })),
     extensions: last ? [...last.extensions] : []
   };
   go('setup');
+}
+
+// ---------- Accueil ----------
+
+const homeButton = () => iconButton('home', 'Accueil', () => go('home'));
+// L'icône n'apparaît que si une nouvelle version est prête.
+const updateButton = () => updateReady() && iconButton('update', 'Mise à jour disponible', askUpdate, { class: 'ghost iconic fresh' });
+
+function askUpdate() {
+  openDialog('Une nouvelle version est prête', h('p', null, 'L’app va redémarrer, cela prend un instant. Tes parties, y compris celle en cours, sont conservées.'), [
+    { label: 'Mettre à jour', kind: 'solid', act: applyUpdate }, { label: 'Plus tard' }
+  ]);
+}
+
+function homeScreen() {
+  const live = running(), done = finished().length, late = unsaved(data).length;
+  const tile = (name, title, text, onclick, big) => h('button', { type: 'button', class: 'tile panel' + (big ? ' big' : ''), 'data-k': 't-' + name, onclick },
+    icon(ICONS[name], 24, 1.6), h('span', null, h('b', null, title), h('small', null, text)));
+  return [
+    h('div', { class: 'home' },
+      h('div', { class: 'brand' }, h('h1', null, 'Score 7 Wonders'), updateButton()),
+      h('div', { class: 'stripe', 'aria-hidden': 'true' }, ['mil', 'coin', 'blue', 'yel', 'gui', 'sci'].map((c) => h('i', { class: 's-' + c }))),
+      h('div', { class: 'tiles' },
+        live && tile('play', 'Reprendre la partie', `${day(live.date)}, ${joinNames(live.players.map((p) => p.name))}`, () => openSheet(live), true),
+        tile('plus', 'Nouvelle partie', 'Joueurs, Merveilles et extensions', openSetup, !live),
+        tile('board', 'Palmarès', done ? `Victoires et ${plural(done, 'partie')} à revoir` : 'Victoires et parties passées', () => go('board')),
+        tile('book', 'Règles du jeu', 'Résumé des règles et des extensions', () => go('rules')),
+        tile('gear', 'Options', late ? `${plural(late, 'partie')} à sauvegarder` : 'Apparence et sauvegarde', openSettings)))
+  ];
+}
+
+// ---------- Règles ----------
+
+const prose = (body) => body.map((b) => (Array.isArray(b) ? h('ul', null, b.map((x) => h('li', null, x))) : h('p', null, b)));
+
+function rulesScreen() {
+  const live = running(), pages = [...RULES.map((r) => r.title), 'Livrets officiels'], i = ui.rule;
+  return [
+    h('div', { class: 'bar' }, homeButton(), h('h1', null, 'Règles du jeu'), updateButton(),
+      live && h('button', { type: 'button', class: 'solid', onclick: () => openSheet(live, true) }, 'Retour à la partie')),
+    h('div', { class: 'cols' },
+      h('nav', { class: 'toc panel scroll', 'aria-label': 'Chapitres' }, pages.map((t, k) =>
+        h('button', { type: 'button', 'data-k': 'r' + k, 'aria-current': k === i ? 'true' : null, onclick: () => { ui.rule = k; render(); app.querySelector('.prose').scrollTop = 0; } }, t))),
+      h('article', { class: 'prose panel scroll' }, h('h2', null, pages[i]),
+        i < RULES.length ? prose(RULES[i].body) : [
+          h('p', null, 'Ce résumé est écrit pour l’app. En cas de doute, le livret de ta boîte fait foi. Ces liens demandent du réseau.'),
+          h('div', { class: 'links' }, BOOKLETS.map(([t, url]) => h('a', { class: 'ghost', href: url, target: '_blank', rel: 'noopener noreferrer' }, t)))]))
+  ];
+}
+
+function showInfo(g, cat) {
+  const info = INFO[cat.id], notes = Object.entries(info.ext || {}).filter(([e]) => g.extensions.includes(e)).map(([, t]) => t);
+  openDialog(rowLabel(g, cat), h('div', { class: 'explain' }, h('p', null, info.what), h('ul', null, info.how.map((x) => h('li', null, x))),
+    info.example && h('p', null, h('b', null, 'Exemple : '), info.example), notes.map((t) => h('p', { class: 'note' }, t))), [{ label: 'Fermer', kind: 'solid' }]);
 }
 
 // ---------- Feuille de score ----------
@@ -96,11 +168,8 @@ function sheetScreen() {
   return [
     h('div', { class: 'bar' },
       h('h1', null, 'Feuille de score'),
-      h('div', { class: 'chips', role: 'group', 'aria-label': 'Extensions utilisées' },
-        Object.entries(EXTENSIONS).map(([id, e]) => h('button', {
-          type: 'button', class: 'chip', 'data-k': 'ext-' + id, 'aria-pressed': String(g.extensions.includes(id)),
-          onclick: () => { g.extensions = toggled(g.extensions, id); touch(g); render(); }
-        }, e.name))),
+      h('span', { class: 'dim used' }, extNames(g)),
+      updateButton(), iconButton('gear', 'Options', openSettings),
       g.finished
         ? h('button', { type: 'button', class: 'solid', onclick: () => go('board') }, 'Palmarès')
         : h('button', { type: 'button', class: 'solid', onclick: askFinish }, 'Terminer la partie')),
@@ -110,10 +179,11 @@ function sheetScreen() {
           h('thead', null, h('tr', null,
             h('th', { scope: 'col' }, h('div', { class: 'corner' }, 'Catégorie')),
             g.players.map((pl, p) => h('th', { scope: 'col' },
-              h('button', { type: 'button', class: 'who', 'aria-label': `${pl.name}, ${pl.wonder}, modifier`, onclick: () => editPlayer(g, p) },
-                h('b', null, pl.name), h('small', null, pl.wonder)))))),
+              h('button', { type: 'button', class: 'who', 'aria-label': `${pl.name}, ${pl.wonder}${pl.side ? ', face ' + SIDES[pl.side] : ''}, modifier`, onclick: () => editPlayer(g, p) },
+                h('b', null, pl.name), h('small', null, h('span', null, pl.wonder), sideIcon(pl.side))))))),
           h('tbody', null, cats.map((c) => h('tr', { class: 'c-' + c.id },
-            h('th', { scope: 'row' }, h('div', { class: 'label' }, label(c))),
+            h('th', { scope: 'row' }, h('button', { type: 'button', class: 'label', 'data-k': 'l-' + c.id, 'aria-label': label(c) + ', explications', onclick: () => showInfo(g, c) },
+              h('span', null, label(c)), icon(ICONS.info, 24, 1.8))),
             g.players.map((pl, p) => {
               const v = cellPoints(g, c.id, p);
               return h('td', null, h('button', {
@@ -128,7 +198,8 @@ function sheetScreen() {
               h('div', { class: 'total' + (r.started && r.ranks[p] === 1 ? ' first' : '') },
                 h('span', null, fmt(t)), h('small', null, r.started ? (r.ranks[p] === 1 ? '1er' : r.ranks[p] + 'e') : '–')))))))),
       h('div', { class: 'entry panel' },
-        h('div', { class: 'title' }, h('h2', null, label(cat)), h('div', { class: 'dim' }, g.players[ui.p].name)),
+        h('div', { class: 'title' }, h('div', null, h('h2', null, label(cat)), h('div', { class: 'dim' }, g.players[ui.p].name)),
+          iconButton('info', 'Comment compter cette catégorie', () => showInfo(g, cat), { class: 'help' })),
         cat.id === 'sci' ? scienceTool(g) : padTool(g, cat),
         h('div', { class: 'points split' }, h('span', { class: 'dim' }, 'Points marqués'), h('b', null, fmt(r.detail[ui.p][cat.id]))),
         h('button', { type: 'button', class: 'next', 'data-k': 'next', onclick: () => pick(nextCat.id, nextP) },
@@ -212,7 +283,7 @@ function askFinish() {
   }
   openDialog('Terminer la partie', h('div', null, h('p', null, h('b', null, verdict(g))),
     r.empty > 0 && h('p', null, r.empty === 1 ? 'Il reste 1 case vide, elle comptera 0.' : `Il reste ${r.empty} cases vides, elles compteront 0.`)), [
-    { label: 'Terminer et enregistrer', kind: 'solid', act: () => { g.finished = true; touch(g); go('board'); } },
+    { label: 'Terminer et enregistrer', kind: 'solid', act: () => { g.finished = true; touch(g); go('board'); remind(); } },
     { label: 'Continuer la saisie' }, pause, remove
   ]);
 }
@@ -236,18 +307,20 @@ function editPlayer(g, p) {
   const pl = g.players[p];
   const input = h('input', { type: 'text', value: pl.name, maxlength: 24, autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done' });
   let wonder = pl.wonder;
+  const side = h('select', null, h('option', { value: '' }, 'Non notée'), h('option', { value: 'jour' }, 'Jour'), h('option', { value: 'nuit' }, 'Nuit'));
+  side.value = pl.side;
   const select = wonderSelect(wonder, (w) => { wonder = w; });
   select.value = wonder;
   const error = h('p', { role: 'alert' });
   openDialog('Modifier le joueur', h('div', null,
-    h('label', { class: 'field' }, 'Nom', input), h('label', { class: 'field' }, 'Merveille', select), error), [
+    h('label', { class: 'field' }, 'Nom', input), h('label', { class: 'field' }, 'Merveille', select), h('label', { class: 'field' }, 'Face de la Merveille', side), error), [
     { label: 'Enregistrer', kind: 'solid', act: () => {
       const name = tidy(input.value);
       const why = !name ? 'Il faut un nom.'
         : g.players.some((x, i) => i !== p && nameKey(x.name) === nameKey(name)) ? 'Un autre joueur porte déjà ce nom.'
         : wonder !== OTHER && g.players.some((x, i) => i !== p && x.wonder === wonder) ? 'Cette Merveille est déjà prise.' : '';
       if (why) { error.textContent = why; return false; }
-      g.players[p] = { name: knownName(name), wonder };
+      g.players[p] = { name: knownName(name), wonder, side: side.value };
       touch(g); render();
     } },
     { label: 'Annuler' }
@@ -284,7 +357,7 @@ function setupScreen() {
   const swapUp = (i) => { [players[i - 1], players[i]] = [players[i], players[i - 1]]; render(); };
 
   const screen = [
-    h('div', { class: 'bar' }, h('h1', null, 'Nouvelle partie'),
+    h('div', { class: 'bar' }, homeButton(), h('h1', null, 'Nouvelle partie'), updateButton(),
       h('button', { type: 'button', class: 'ghost', onclick: () => go('board') }, 'Palmarès')),
     h('div', { class: 'cols' },
       h('div', { class: 'players panel scroll' },
@@ -308,11 +381,14 @@ function setupScreen() {
               onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); }
             }),
             select,
+            // Facultatif : touche pour passer de Jour à Nuit, puis à non noté.
+            h('button', { type: 'button', class: 'square side-pick' + (p.side ? ' set' : ''), 'data-k': 'side' + i, 'aria-label': `Face de la Merveille de ${who} : ${p.side ? SIDES[p.side] : 'non notée'}`,
+              onclick: () => { p.side = { '': 'jour', jour: 'nuit', nuit: '' }[p.side]; render(); } }, sideIcon(p.side), SIDES[p.side]),
             h('button', { type: 'button', class: 'square', 'data-k': 'up' + i, disabled: i === 0, 'aria-label': 'Monter ' + who, onclick: () => swapUp(i) }, icon('M4 13l6-6 6 6', 20)),
             h('button', { type: 'button', class: 'square', 'data-k': 'rm' + i, disabled: players.length <= MIN_PLAYERS, 'aria-label': 'Retirer ' + who, onclick: () => { players.splice(i, 1); render(); } }, icon('M5 5l10 10M15 5L5 15', 20)));
         }),
         players.length < MAX_PLAYERS && h('button', { type: 'button', class: 'add', 'data-k': 'add', onclick: () => {
-          players.push({ name: '', wonder: '' }); render();
+          players.push({ name: '', wonder: '', side: '' }); render();
           app.querySelector(`[data-k="n${players.length - 1}"]`)?.focus();
         } }, 'Ajouter un joueur')),
       h('div', { class: 'side' },
@@ -330,7 +406,7 @@ function setupScreen() {
 function startGame() {
   if (setupProblem()) return;
   const begin = () => {
-    const g = newGame(ui.setup.players.map((p) => ({ name: knownName(tidy(p.name)), wonder: p.wonder })), ui.setup.extensions);
+    const g = newGame(ui.setup.players.map((p) => ({ name: knownName(tidy(p.name)), wonder: p.wonder, side: p.side })), ui.setup.extensions);
     data.games.push(g);
     persist();
     // Demande à l'iPad de ne pas effacer les données quand il manque de place.
@@ -350,8 +426,7 @@ function startGame() {
 function boardScreen() {
   const games = finished(), rows = leaderboard(games), max = Math.max(1, ...rows.map((r) => r.wins)), live = running();
   return [
-    h('div', { class: 'bar' }, h('h1', null, 'Palmarès'),
-      h('button', { type: 'button', class: 'ghost', onclick: openSettings }, 'Réglages'),
+    h('div', { class: 'bar' }, homeButton(), h('h1', null, 'Palmarès'), updateButton(), iconButton('gear', 'Options', openSettings),
       (live || games[0]) && h('button', { type: 'button', class: 'ghost', onclick: () => openSheet(live || games[0]) }, live ? 'Partie en cours' : 'Dernière feuille'),
       h('button', { type: 'button', class: 'solid', onclick: openSetup }, 'Nouvelle partie')),
     h('div', { class: 'cols' },
@@ -389,7 +464,17 @@ function openGame(g) {
   ]);
 }
 
-// ---------- Réglages : sauvegarde et apparence ----------
+// ---------- Options ----------
+
+function remind() {
+  if (!shouldRemind(data)) return;
+  const n = unsaved(data).length, status = h('p', { role: 'status' });
+  const d = openDialog('Pense à la sauvegarde', h('div', null,
+    h('p', null, `${n > 1 ? n + ' parties ne sont' : '1 partie n’est'} que sur cet iPad. Un export les met à l’abri, par exemple dans iCloud Drive.`), status), [
+    { label: 'Exporter maintenant', kind: 'solid', act: () => { exportGames((t, ok) => { status.textContent = t; if (ok) d.close(); }); return false; } },
+    { label: 'Plus tard' }
+  ]);
+}
 
 function openSettings() {
   const status = h('p', { role: 'status' });
@@ -409,22 +494,52 @@ function openSettings() {
     h('button', { type: 'button', class: 'ghost', onclick: async () => { await savePhoto(null).catch(() => {}); applyLook(); say('Photo retirée.'); } }, 'Retirer la photo'));
   photoRow.hidden = !data.glass;
 
-  const d = openDialog('Réglages', h('div', null,
-    h('h3', null, 'Sauvegarde'),
-    h('p', null, 'Tes parties restent sur cet iPad. Exporte un fichier de temps en temps : c’est ta seule copie si l’app est supprimée.'),
+  const g = ui.screen === 'sheet' ? current() : null;
+  const choice = (list, isOn, pick) => h('div', { class: 'chips', role: 'group' }, list.map(([id, label]) => {
+    const b = h('button', { type: 'button', class: 'chip', 'aria-pressed': String(isOn(id)), onclick: () => {
+      pick(id);
+      [...b.parentNode.children].forEach((x, i) => x.setAttribute('aria-pressed', String(isOn(list[i][0]))));
+    } }, label);
+    return b;
+  }));
+  const late = () => {
+    const n = unsaved(data).length;
+    return (data.lastExport ? `Dernier export le ${day(data.lastExport)}. ` : 'Aucun export pour l’instant. ') + (n ? `${plural(n, 'partie')} à sauvegarder.` : '');
+  };
+  const saved = h('p', null, late());
+
+  const d = openDialog('Options', h('div', { class: 'options' },
+    g && h('section', null, h('h3', null, 'Cette partie'),
+      choice(Object.entries(EXTENSIONS).map(([id, e]) => [id, e.name]), (id) => g.extensions.includes(id), (id) => { g.extensions = toggled(g.extensions, id); touch(g); render(); }),
+      h('p', null, 'Retirer une extension masque ses lignes sans effacer les scores.'),
+      h('div', { class: 'stack row' },
+        h('button', { type: 'button', class: 'ghost', onclick: () => { d.close(); go('home'); } }, 'Accueil'),
+        h('button', { type: 'button', class: 'ghost', onclick: () => { d.close(); go('rules'); } }, 'Règles du jeu'))),
+    h('section', null, h('h3', null, 'Apparence'),
+      h('div', { class: 'line' }, h('span', null, 'Grands chiffres'),
+        choice([['marcellus', 'Marcellus'], ['commissioner', 'Commissioner']], (id) => data.digits === id, (id) => { data.digits = id; persist(); applyLook(); })),
+      glass, photoRow),
+    h('section', null, h('h3', null, 'Sauvegarde'), saved,
     h('div', { class: 'stack row' },
-      h('button', { type: 'button', class: 'ghost', disabled: !data.games.length, onclick: () => exportGames(say) }, 'Exporter'),
+      h('button', { type: 'button', class: 'ghost', disabled: !data.games.length, onclick: () => exportGames((t) => { say(t); saved.textContent = late(); if (ui.screen === 'home') render(); }) }, 'Exporter'),
       h('button', { type: 'button', class: 'ghost', onclick: () => pickFile('.json,application/json', async (file) => {
         try {
           const m = mergeGames(data.games, parseImport(await file.text()));
-          data.games = m.games; persist(); render();
+          data.games = m.games; persist(); render(); saved.textContent = late();
           say([m.added ? plural(m.added, 'partie') + (m.added > 1 ? ' ajoutées.' : ' ajoutée.') : 'Aucune nouvelle partie.',
             m.updated ? plural(m.updated, 'partie') + ' mise' + (m.updated > 1 ? 's' : '') + ' à jour.' : '',
             m.skipped ? 'La partie en cours du fichier est ignorée, car une autre est en cours ici.' : ''].join(' '));
         } catch (e) { say('Import impossible : ' + e.message + '. Rien n’a été modifié.'); }
-      }) }, 'Importer')),
-    h('h3', null, 'Apparence'), glass, photoRow, status), [{ label: 'Fermer', kind: 'solid' }]);
+      }) }, 'Importer'))),
+    h('section', null, h('h3', null, 'Application'),
+      h('div', { class: 'line' }, h('span', null, 'Version ' + VERSION),
+        updateReady() ? h('button', { type: 'button', class: 'ghost', onclick: applyUpdate }, 'Mettre à jour')
+          : h('button', { type: 'button', class: 'ghost', onclick: async () => { say('Vérification…'); say(await checkUpdate()); } }, 'Vérifier les mises à jour'))),
+    status), [{ label: 'Fermer', kind: 'solid' }]);
+  d.classList.add('wide');
 }
+
+function exported() { data.lastExport = new Date().toISOString(); persist(); }
 
 async function exportGames(say) {
   const now = new Date(), p2 = (n) => String(n).padStart(2, '0');
@@ -432,13 +547,14 @@ async function exportGames(say) {
   const file = new File([exportText(data.games)], name, { type: 'application/json' });
   // Sur iPad, le menu de partage permet « Enregistrer dans Fichiers ».
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); say('Fichier transmis.'); return; }
+    try { await navigator.share({ files: [file] }); exported(); say('Fichier transmis.', true); return; }
     catch (e) { if (e.name === 'AbortError') { say('Export annulé.'); return; } }
   }
   const a = h('a', { href: URL.createObjectURL(file), download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  say('Fichier ' + name + ' créé dans les téléchargements.');
+  exported();
+  say('Fichier ' + name + ' créé dans les téléchargements.', true);
 }
 
 // Réduit la photo pour qu'elle reste légère : elle est floutée de toute façon.
@@ -457,6 +573,7 @@ async function shrink(file) {
 
 async function applyLook() {
   document.documentElement.dataset.look = data.glass ? 'verre' : 'noir';
+  document.documentElement.dataset.digits = data.digits;
   const photo = data.glass ? await loadPhoto() : null;
   document.getElementById('photo').style.backgroundImage = photo ? `url("${photo}")` : '';
 }
@@ -466,6 +583,7 @@ async function applyLook() {
 applyLook();
 document.getElementById('warning').hidden = storage.ok;
 const live = running();
-if (live) openSheet(live); else if (data.games.length) go('board'); else openSetup();
+if (live) openSheet(live); else go('home');
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// N'interrompt pas la saisie d'un nom : l'icône apparaîtra au prochain écran.
+watchUpdates(() => { if (document.activeElement?.tagName !== 'INPUT') render(); });

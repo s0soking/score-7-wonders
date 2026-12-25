@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bestScience, results, leaderboard, activeCategories } from '../js/score.js';
-import { newGame, exportText, parseImport, mergeGames } from '../js/store.js';
+import { newGame, exportText, parseImport, mergeGames, cleanGame, unsaved, shouldRemind } from '../js/store.js';
+import { INFO } from '../js/rules.js';
+import { CATEGORIES } from '../js/score.js';
 
 const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 function game(n, entries = {}, extensions = []) {
@@ -123,4 +125,27 @@ test('import : les fichiers abîmés sont refusés', () => {
   assert.throws(() => parseImport(spoil((g) => { g.entries.sci[0] = [1, 2]; })));
   assert.throws(() => parseImport(spoil((g) => { g.players.pop(); })));
   assert.throws(() => parseImport(spoil((g) => { delete g.entries.debt; })));
+});
+
+test('face Jour ou Nuit : conservée, et les parties de la première version restent lisibles', () => {
+  const g = game(3);
+  g.players[0].side = 'nuit';
+  assert.deepEqual(parseImport(exportText([g])), [g]);
+  delete g.players[0].side;
+  assert.equal(cleanGame(g).players[0].side, '');
+});
+
+test('rappel d’export : 3 parties, ou une partie qui attend depuis 2 semaines', () => {
+  const day = 864e5, now = Date.now(), at = (d) => new Date(now - d * day).toISOString();
+  const make = (ages, lastExport = '') => ({ lastExport, games: ages.map((d) => ({ ...game(3), updated: at(d) })) });
+  assert.equal(shouldRemind(make([]), now), false);
+  assert.equal(shouldRemind(make([0, 1]), now), false);
+  assert.equal(shouldRemind(make([0, 1, 2]), now), true);
+  assert.equal(shouldRemind(make([15]), now), true);
+  assert.equal(shouldRemind(make([15, 20, 30], at(10)), now), false);
+  assert.equal(unsaved(make([5, 15], at(10))).length, 1);
+});
+
+test('chaque catégorie a son explication', () => {
+  for (const c of CATEGORIES) assert.ok(INFO[c.id].what && INFO[c.id].how.length, c.id);
 });

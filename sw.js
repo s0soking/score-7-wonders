@@ -1,10 +1,10 @@
 // Mode hors ligne : tous les fichiers de l'app sont copiés sur l'iPad à la première ouverture.
 // VERSION est calculée par « npm run version » : à relancer après chaque modification, sinon l'iPad garde l'ancienne app.
-const VERSION = '06dced0b5f';
+const VERSION = 'c7532d17e1';
 const CACHE = 'score7w-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'js/app.js', 'js/dom.js', 'js/score.js', 'js/store.js',
+  'js/app.js', 'js/dom.js', 'js/rules.js', 'js/score.js', 'js/store.js', 'js/update.js',
   'fonts/commissioner-latin-wght-normal.woff2', 'fonts/commissioner-latin-ext-wght-normal.woff2',
   'fonts/marcellus-latin-400-normal.woff2', 'fonts/marcellus-latin-ext-400-normal.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'
@@ -13,8 +13,13 @@ const FILES = [
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE)
     .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
-    .then(() => self.skipWaiting()));
+    // La toute première version n'a pas d'icône de mise à jour : elle est remplacée sans attendre.
+    .then(() => caches.has('score7w-06dced0b5f'))
+    .then((first) => first && self.skipWaiting()));
 });
+
+// L'utilisateur a touché « Mettre à jour ».
+self.addEventListener('message', (e) => { if (e.data === 'activer') self.skipWaiting(); });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
