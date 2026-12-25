@@ -69,7 +69,7 @@ export const RULES = [
   { title: 'En bref', body: [
     'De 3 à 7 joueurs. Chacun développe une cité et sa Merveille pendant trois Âges. Le plus de points à la fin de l’Âge III gagne.',
     'Tes voisins sont les joueurs assis juste à ta gauche et à ta droite. Le commerce et les conflits militaires se font avec eux.',
-    ['Brunes et grises : ressources.', 'Bleues : points.', 'Jaunes : commerce, pièces et parfois points.', 'Rouges : force militaire.', 'Vertes : science.', 'Violettes : guildes, à l’Âge III.']] },
+    ['Marron et grises : ressources.', 'Bleues : points.', 'Jaunes : commerce, pièces et parfois points.', 'Rouges : force militaire.', 'Vertes : science.', 'Violettes : guildes, à l’Âge III.']] },
   { title: 'Mise en place', body: [
     ['Garde les cartes dont le nombre de joueurs minimum convient à votre table.', 'À l’Âge III, ajoute au hasard autant de cartes violettes que de joueurs, plus 2.', 'Chacun reçoit une Merveille au hasard et choisit sa face, Jour ou Nuit.', 'Chacun prend 3 pièces (6 avec Leaders).'],
     'La face Jour est conseillée pour les premières parties.'] },
@@ -80,7 +80,7 @@ export const RULES = [
     ['Construire le bâtiment, en payant son coût. Jamais deux fois le même nom dans ta cité.', 'Construire la prochaine étape de ta Merveille, en glissant la carte dessous. Les étapes se font dans l’ordre.', 'La vendre pour 3 pièces.'],
     'Au dernier tour, tu joues une de tes deux dernières cartes et tu défausses l’autre.'] },
   { title: 'Payer', body: [
-    ['Tes ressources ne se dépensent pas : elles resservent à chaque tour.', 'Une ressource achetée à un voisin coûte 2 pièces, sauf réduction.', 'On peut acheter ce que donnent son plateau et ses cartes brunes et grises, jamais ses cartes jaunes ni ses étapes de Merveille.', 'Un voisin ne peut pas refuser la vente.', 'Un symbole de chaînage déjà dans ta cité rend la carte correspondante gratuite.']] },
+    ['Tes ressources ne se dépensent pas : elles resservent à chaque tour.', 'Une ressource achetée à un voisin coûte 2 pièces, sauf réduction.', 'On peut acheter ce que donnent son plateau et ses cartes marron et grises, jamais ses cartes jaunes ni ses étapes de Merveille.', 'Un voisin ne peut pas refuser la vente.', 'Un symbole de chaînage déjà dans ta cité rend la carte correspondante gratuite.']] },
   { title: 'Conflits', body: [
     'À la fin de chaque Âge, compare ta force militaire à celle de chacun de tes deux voisins.',
     ['Plus fort : jeton victoire de l’Âge (+1, +3 ou +5).', 'Plus faible : jeton défaite (−1).', 'Égalité : rien.']] },
