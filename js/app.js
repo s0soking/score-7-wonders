@@ -2,6 +2,7 @@ import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, TOKEN_VALUES, WONDER
 import { newGame, load, save, storage, SIDES, exportText, parseImport, mergeGames, unsaved, shouldRemind, loadPhoto, savePhoto } from './store.js';
 import { INFO, RULES, BOOKLETS } from './rules.js';
 import { watchUpdates, updateReady, applyUpdate, checkUpdate } from './update.js';
+import { revealCards } from './reveal.js';
 import { h, icon, openDialog } from './dom.js';
 
 const VERSION = '1.2';
@@ -387,7 +388,7 @@ function drawAll() {
   drawWonders(s.players.length, s.extensions).forEach((d, i) => Object.assign(s.players[i], d));
   s.drawn = true;
   render();
-  app.querySelector('.players').classList.add('reveal');
+  revealCards(s.players, ICONS, drawAll);
 }
 
 function toggleExtension(id) {

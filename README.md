@@ -32,6 +32,7 @@ Le numéro affiché dans Options est `VERSION`, dans `js/app.js`.
 - `js/score.js` : calcul des points
 - `js/store.js` : sauvegarde, export et import
 - `js/app.js` : écrans
+- `js/reveal.js` : animation du tirage au sort
 - `js/rules.js` : règles et explications affichées
 - `js/update.js` : détection des mises à jour
 - `sw.js` : mode hors ligne

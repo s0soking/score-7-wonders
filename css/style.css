@@ -203,10 +203,20 @@ option,optgroup{background:#1E1E21;color:#F2F2F4}
 .modes{flex-basis:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .symbol .token{flex:none;width:32px;height:32px;border-radius:50%;background:#5A2A2E;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;color:#F2F2F4}
 .token.lost{background:none;border:1px solid var(--dim2)}
-@media (prefers-reduced-motion:no-preference){
-  .reveal select,.reveal .side-pick{animation:reveal .35s ease-out both}
-  @keyframes reveal{from{opacity:0;transform:translateY(6px)}}
-}
+.stage{position:fixed;inset:0;z-index:5;background:#121214;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:36px;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom))}
+.deal{display:flex;flex-wrap:wrap;justify-content:center;gap:18px;max-width:900px}
+.wcard{position:relative;width:200px;height:260px}
+.wback,.wfront{position:absolute;inset:0;border-radius:14px}
+.wback{display:flex;overflow:hidden;border:6px solid #1E1E21;transform:perspective(900px) rotateY(90deg)}.wback i{flex:1}
+.wback i:nth-child(1){background:#5A2A2E}.wback i:nth-child(2){background:#4A3D2A}.wback i:nth-child(3){background:#263B5E}.wback i:nth-child(4){background:#5C4814}.wback i:nth-child(5){background:#46305C}.wback i:nth-child(6){background:#214A3A}
+.wfront{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:22px 12px;text-align:center;border:1px solid #45454D;color:#F2F2F4}
+.wfront small{font-size:18px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wfront svg{width:76px;height:76px}.wfront b{font:400 26px/1.1 Marcellus,serif}.wfront span{font-size:16px;color:#C9C9D0}
+.wcard.jour .wfront{background:#4A3D2A}.wcard.jour svg{color:#F0D48A}
+.wcard.nuit .wfront{background:#1F2B45}.wcard.nuit svg{color:#B9C7F2}
+.stage-bar{display:flex;gap:12px}.stage-bar button{height:56px;padding:0 26px;font-size:17px}
+@media (max-height:800px) and (min-width:900px){.wcard{width:180px;height:232px}.stage{gap:26px}}
+@media (max-width:899px){.deal{max-width:660px}.wcard{width:190px;height:240px}}
 
 /* Fenêtres */
 dialog.wide{width:min(620px,calc(100vw - 48px))}
