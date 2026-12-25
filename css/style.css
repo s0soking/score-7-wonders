@@ -63,7 +63,7 @@ a.ghost{display:flex;align-items:center;color:var(--ink);text-decoration:none}
 [data-digits=marcellus] :is(.total span,.points b,.readout b,.rank>b){font-family:Marcellus,serif;font-weight:400}
 [data-digits=marcellus] .total span{font-size:34px}
 [data-digits=marcellus] .points b{font-size:40px}
-[data-digits=marcellus] .readout b{font-size:44px}
+[data-digits=marcellus] .readout b{font-size:40px}
 [data-digits=marcellus] .rank>b{font-size:44px}
 
 /* Accueil */
@@ -142,8 +142,10 @@ a.ghost{display:flex;align-items:center;color:var(--ink);text-decoration:none}
 .math{border-top:1px solid var(--rule);padding-top:14px;display:flex;flex-direction:column;gap:8px;font-size:16px}
 .math b{font-weight:600;white-space:nowrap}
 .math p{color:var(--green);line-height:22px;min-height:44px}
-.readout{height:var(--readout);flex-shrink:0;border-radius:var(--r-m);background:var(--well);display:flex;align-items:center;justify-content:space-between;padding:0 18px}
-.readout b{font-size:42px;line-height:1;font-weight:600}
+.readout{height:var(--readout);flex-shrink:0;border-radius:var(--r-m);background:var(--well);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px}
+.readout b{font-size:38px;line-height:1;font-weight:600}
+.readout button{width:52px;height:52px;flex-shrink:0;border-radius:var(--r-s);background:var(--btn);font-size:28px;font-weight:400}.readout button:disabled{opacity:.35}
+.amount{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px}.amount .dim{font-size:14px;line-height:16px}
 .hint{min-height:44px;font-size:16px;line-height:22px;color:var(--dim)}
 .keys{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(44px,64px);gap:10px}
 .keys button{border-radius:var(--r-m);background:var(--btn);font-size:24px;font-weight:500}
@@ -359,7 +361,7 @@ dialog .switch{background:#323238}
   .keys{grid-area:tool;grid-template-rows:repeat(4,minmax(44px,1fr));grid-auto-rows:auto}
   .math{grid-area:info;border-top:0;padding-top:0;gap:6px;align-self:center}.math p{min-height:0}
   .info{grid-area:info;align-self:center}
-  .readout{height:auto;background:none;padding:0}:root .entry .readout b{font:600 16px/1.4 Commissioner,sans-serif}
+  .readout{height:46px;padding:0 1px;background:none}.readout button{width:48px;height:44px}.amount{flex-direction:row;justify-content:center;align-items:baseline;gap:8px}:root .entry .readout b{font-size:28px}
   /* Peu de hauteur sous « Jetons / Pavé » : on garde l'essentiel, le détail est déjà visible à côté. */
   .military .math .split,.military .math p span,.military .hint{display:none}
   .hint{min-height:0;margin-top:6px}

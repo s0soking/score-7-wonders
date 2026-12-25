@@ -49,7 +49,7 @@ const HINTS = {
 // Précisions qui dépendent des extensions (livrets Armada et Edifice, « End of the game »).
 function hint(g, cat) {
   if (cat === 'gui' && g.extensions.includes('armada')) return 'Avec Armada, chaque carte violette rapporte 10 points au maximum.';
-  if (cat === 'debt' && g.extensions.includes('edifice')) return 'Dettes et pions Participation ensemble. Compté en négatif, touche ± si le total est positif.';
+  if (cat === 'debt' && g.extensions.includes('edifice')) return 'Dettes et pions ensemble, en négatif. Touche ± si le total est positif.';
   return HINTS[cat] || 'La touche ± passe le score en négatif.';
 }
 const canFlip = (g, cat) => cat !== 'coin' && (cat !== 'debt' || g.extensions.includes('edifice'));
@@ -435,12 +435,27 @@ function press(g, cat, k) {
   touch(g); render();
 }
 
+// Ajoute ou retire 1. Une case vide compte pour 0. Le chiffre tapé ensuite remplace le nombre.
+const lowest = (g, cat) => (cat === 'debt' || canFlip(g, cat) ? -199 : 0);
+function bump(g, cat, d) {
+  const row = g.entries[cat], next = (row[ui.p] ?? 0) + d;
+  if (next > 199 || next < lowest(g, cat)) return;
+  row[ui.p] = next;
+  Object.assign(ui, { minus: false, fresh: true });
+  if (cat === 'mil') g.tokens[ui.p] = null;
+  touch(g); render();
+}
+
 function padTool(g, cat) {
   const raw = g.entries[cat.id][ui.p];
   const key = (label, k, aria, off) => h('button', { type: 'button', 'data-k': 'key' + k, 'aria-label': aria || label, disabled: off, onclick: () => press(g, cat.id, k) }, label);
+  const unit = cat.id === 'coin' ? 'pièce' : 'point', now = raw ?? 0;
+  const by = (label, d, aria, off) => h('button', { type: 'button', 'data-k': d > 0 ? 'inc' : 'dec', 'aria-label': aria, disabled: off, onclick: () => bump(g, cat.id, d) }, label);
   return h('div', { class: 'tool' },
     h('div', { class: 'info' },
-      h('div', { class: 'readout' }, h('span', { class: 'dim' }, cat.id === 'coin' ? 'Pièces' : 'Points'), h('b', null, ui.minus ? (cat.id === 'debt' ? '+' : '−') : fmt(raw))),
+      h('div', { class: 'readout' }, by('−', -1, `Retirer 1 ${unit}`, now <= lowest(g, cat.id)),
+        h('span', { class: 'amount' }, h('span', { class: 'dim' }, cat.id === 'coin' ? 'Pièces' : 'Points'), h('b', null, ui.minus ? (cat.id === 'debt' ? '+' : '−') : fmt(raw))),
+        by('+', 1, `Ajouter 1 ${unit}`, now >= 199)),
       h('div', { class: 'hint' }, hint(g, cat.id))),
     h('div', { class: 'keys' },
       [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => key(String(n), n)),
