@@ -107,6 +107,39 @@ export function results(game) {
   return { detail, totals, sums, score, ranks, winners, empty, started: empty < cats.length * totals.length, tieBroken };
 }
 
+// Pour l'écran de fin. Une entrée par joueur, ou par équipe, dans l'ordre du classement.
+// best : la catégorie où l'entrée dépasse le plus la moyenne des autres (absente si elle n'en dépasse aucune).
+// edge : la catégorie où l'unique vainqueur a creusé le plus grand écart avec le 2e.
+export function podium(game) {
+  const r = results(game), size = game.teams ? 2 : 1, cats = Object.keys(r.detail[0]);
+  const all = [];
+  for (let p = 0; p < game.players.length; p += size) {
+    const members = Array.from({ length: size }, (_, i) => p + i);
+    all.push({ members, rank: r.ranks[p], score: r.sums[p], points: Object.fromEntries(cats.map((c) => [c, members.reduce((n, m) => n + (r.detail[m][c] || 0), 0)])) });
+  }
+  const top = (gap) => cats.map((cat) => ({ cat, gap: gap(cat) })).reduce((a, b) => (b.gap > a.gap ? b : a));
+  for (const e of all) {
+    const rest = all.filter((x) => x !== e);
+    const t = top((c) => e.points[c] - rest.reduce((n, x) => n + x.points[c], 0) / rest.length);
+    e.best = t.gap > 0 ? { cat: t.cat, points: e.points[t.cat] } : null;
+  }
+  const list = all.sort((a, b) => a.rank - b.rank);
+  let edge = null;
+  if (list[1].rank > 1 && !r.tieBroken) {
+    const { cat } = top((c) => list[0].points[c] - list[1].points[c]);
+    edge = { cat, mine: list[0].points[cat], theirs: list[1].points[cat] };
+  }
+  return { list, edge, tieBroken: r.tieBroken };
+}
+
+// Vrai si le score dépasse tous ceux que ce joueur a faits avant (au moins une partie plus ancienne).
+export function isRecord(games, game, p) {
+  const key = nameKey(game.players[p].name), mine = results(game).totals[p];
+  const past = games.filter((g) => g.finished && g.id !== game.id && g.date < game.date)
+    .flatMap((g) => g.players.flatMap((pl, i) => (nameKey(pl.name) === key ? [results(g).totals[i]] : [])));
+  return past.length > 0 && mine > Math.max(...past);
+}
+
 export const nameKey = (name) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('fr');
 
 // Palmarès : une ligne par joueur, calculée à partir des parties terminées.

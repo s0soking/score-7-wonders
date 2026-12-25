@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bestScience, results, leaderboard, activeCategories } from '../js/score.js';
 import { newGame, exportText, parseImport, mergeGames, cleanGame, unsaved, shouldRemind } from '../js/store.js';
-import { canTeam, WONDERS, drawWonders, tokenPoints } from '../js/score.js';
+import { canTeam, isRecord, podium, WONDERS, drawWonders, tokenPoints } from '../js/score.js';
 import { INFO } from '../js/rules.js';
 import { CATEGORIES } from '../js/score.js';
 
@@ -213,4 +213,28 @@ test('équipes : conditions, export et anciennes parties', () => {
   assert.deepEqual(parseImport(exportText([g])), [g]);
   delete g.teams; assert.equal(cleanGame(g).teams, false);
   const five = game(5); five.teams = true; assert.equal(cleanGame(five).teams, false);
+});
+
+test('podium : écart décisif, point fort, égalités et équipes', () => {
+  const g = game(3, { mil: [9, -2, 1], blue: [10, 14, 3], sci: [[2, 0, 0, 0], [1, 1, 1, 0], null] });
+  // Totaux : 23, 22, 4. Contre le 2e, le premier creuse l'écart au militaire (11).
+  let r = podium(g);
+  assert.deepEqual(r.list.map((e) => [e.members[0], e.rank, e.score]), [[0, 1, 23], [1, 2, 22], [2, 3, 4]]);
+  assert.deepEqual(r.edge, { cat: 'mil', mine: 9, theirs: -2 });
+  assert.deepEqual(r.list.map((e) => e.best?.cat), ['mil', 'sci', undefined]);
+  // Même score, plus de pièces : pas de catégorie décisive.
+  r = podium(game(3, { won: [5, 5, 0], coin: [2, 1, 0] }));
+  assert.deepEqual([r.edge, r.tieBroken, r.list[0].members[0]], [null, true, 0]);
+  r = podium(game(3, { won: [5, 5, 5] }));
+  assert.deepEqual([r.edge, r.list.map((e) => e.rank), r.list[0].best], [null, [1, 1, 1], null]);
+  const t = game(4, { won: [1, 2, 10, 0], blue: [3, 3, 0, 1] }, ['cities']); t.teams = true;
+  r = podium(t);
+  assert.deepEqual(r.list.map((e) => [e.members, e.rank, e.score]), [[[2, 3], 1, 11], [[0, 1], 2, 9]]);
+  assert.deepEqual(r.edge, { cat: 'won', mine: 10, theirs: 3 });
+});
+
+test('record personnel : seulement face aux parties plus anciennes', () => {
+  const at = (id, date, won) => Object.assign(game(3, { won }), { id, date });
+  const a = at('a', '2026-01-01T00:00:00.000Z', [50, 60, 1]), b = at('b', '2026-01-02T00:00:00.000Z', [51, 60, 1]);
+  assert.deepEqual([isRecord([a, b], b, 0), isRecord([a, b], b, 1), isRecord([a, b], a, 0)], [true, false, false]);
 });

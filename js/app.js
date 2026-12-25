@@ -1,11 +1,12 @@
-import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, TOKEN_VALUES, WONDERS, activeCategories, canTeam, drawWonders, tokenPoints, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
+import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, TOKEN_VALUES, WONDERS, activeCategories, canTeam, drawWonders, isRecord, podium, tokenPoints, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
 import { newGame, load, save, storage, SIDES, exportText, parseImport, mergeGames, unsaved, shouldRemind, loadPhoto, savePhoto } from './store.js';
 import { INFO, RULES, BOOKLETS } from './rules.js';
 import { watchUpdates, updateReady, applyUpdate, checkUpdate } from './update.js';
+import { showPodium } from './podium.js';
 import { revealCards } from './reveal.js';
 import { h, icon, openDialog } from './dom.js';
 
-const VERSION = '1.3';
+const VERSION = '1.4';
 const OTHER = 'Autre merveille';
 
 const SYMBOLS = [
@@ -321,6 +322,28 @@ function verdict(g) {
   return `${names[0]} gagne avec ${pts}${r.tieBroken ? ', grâce à ses pièces' : ''}.`;
 }
 
+// Écran de fin. `after` : à faire une fois l'écran fermé (rappel de sauvegarde).
+function openPodium(g, after = () => {}) {
+  const { list, edge, tieBroken } = podium(g), label = (id) => rowLabel(g, activeCategories(g.extensions).find((c) => c.id === id));
+  const names = (e) => joinNames(e.members.map((p) => g.players[p].name));
+  const winners = list.filter((e) => e.rank === 1), pts = plural(list[0].score, 'point').replace('-', '−');
+  showPodium({
+    title: winners.length > 1 ? 'Victoire partagée' : `${names(list[0])} ${g.teams ? 'gagnent' : 'gagne'} avec ${pts}`,
+    reason: winners.length > 1 ? 'Même score et autant de pièces.' : tieBroken ? 'Même score que la 2e place : les pièces ont départagé.'
+      : `Ce qui a fait la différence : ${label(edge.cat)}, ${fmt(edge.mine)} contre ${fmt(edge.theirs)} pour ${names(list[1])}.`,
+    list: list.map((e) => {
+      const pl = g.players[e.members[0]];
+      return {
+        name: names(e), rank: e.rank, team: !!g.teams, score: fmt(e.score),
+        detail: g.teams ? e.members.map((p) => g.players[p].wonder).join(' et ') : pl.wonder, icon: !g.teams && pl.side ? ICONS[pl.side] : '',
+        best: e.best && { id: e.best.cat, label: label(e.best.cat), points: fmt(e.best.points) },
+        record: !g.teams && isRecord(data.games, g, e.members[0])
+      };
+    }),
+    buttons: [['Voir la feuille', () => { openSheet(g); after(); }], ['Palmarès', () => { go('board'); after(); }, 'solid']]
+  });
+}
+
 function askFinish() {
   const g = current(), r = results(g);
   const remove = { label: 'Supprimer cette partie', kind: 'danger', act: () => askDelete(g) };
@@ -332,7 +355,7 @@ function askFinish() {
   }
   openDialog('Terminer la partie', h('div', null, h('p', null, h('b', null, verdict(g))),
     r.empty > 0 && h('p', null, r.empty === 1 ? 'Il reste 1 case vide, elle comptera 0.' : `Il reste ${r.empty} cases vides, elles compteront 0.`)), [
-    { label: 'Terminer et enregistrer', kind: 'solid', act: () => { g.finished = true; touch(g); go('board'); remind(); } },
+    { label: 'Terminer et enregistrer', kind: 'solid', act: () => { g.finished = true; touch(g); go('board'); openPodium(g, remind); } },
     { label: 'Continuer la saisie' }, pause, remove
   ]);
 }
@@ -533,7 +556,8 @@ function boardScreen() {
 
 function openGame(g) {
   openDialog('Partie du ' + day(g.date), h('p', null, verdict(g)), [
-    { label: 'Ouvrir la feuille', kind: 'solid', act: () => openSheet(g) },
+    { label: 'Voir le podium', kind: 'solid', act: () => openPodium(g) },
+    { label: 'Ouvrir la feuille', act: () => openSheet(g) },
     { label: 'Fermer' },
     { label: 'Supprimer cette partie', kind: 'danger', act: () => askDelete(g) }
   ]);
