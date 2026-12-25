@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { bestScience, results, leaderboard, activeCategories } from '../js/score.js';
 import { newGame, exportText, parseImport, mergeGames, cleanGame, unsaved, shouldRemind } from '../js/store.js';
 import { canTeam, isRecord, podium, WONDERS, drawWonders, tokenPoints } from '../js/score.js';
+import { applyWar, conflictPairs, guideSteps, pairKey, turns } from '../js/guide.js';
 import { INFO } from '../js/rules.js';
 import { CATEGORIES } from '../js/score.js';
 
@@ -237,4 +238,40 @@ test('record personnel : seulement face aux parties plus anciennes', () => {
   const at = (id, date, won) => Object.assign(game(3, { won }), { id, date });
   const a = at('a', '2026-01-01T00:00:00.000Z', [50, 60, 1]), b = at('b', '2026-01-02T00:00:00.000Z', [51, 60, 1]);
   assert.deepEqual([isRecord([a, b], b, 0), isRecord([a, b], b, 1), isRecord([a, b], a, 0)], [true, false, false]);
+});
+
+test('guide : étapes et nombre de tours selon les extensions', () => {
+  assert.deepEqual(guideSteps([]).map((s) => s.key), ['play1', 'mil1', 'play2', 'mil2', 'play3', 'mil3', 'end']);
+  assert.deepEqual(guideSteps(['leaders', 'cities', 'armada', 'edifice']).map((s) => s.key).slice(0, 6), ['draft', 'lead1', 'play1', 'edi1', 'mil1', 'nav1']);
+  assert.deepEqual([[], ['cities'], ['armada'], ['cities', 'armada'], ['leaders', 'edifice']].map(turns), [6, 7, 7, 8, 6]);
+  assert.deepEqual(guideSteps([]).filter((s) => /^play/.test(s.key)).map((s) => s.text), ['6 tours, passez à gauche', '6 tours, passez à droite', '6 tours, passez à gauche']);
+});
+
+test('conflits : paires de voisins, Diplomatie et équipes', () => {
+  const keys = (...a) => conflictPairs(...a).map((x) => pairKey(x) + 'x' + x.tokens);
+  assert.deepEqual(keys(3, false), ['0-1x1', '1-2x1', '2-0x1']);
+  assert.deepEqual(keys(4, false, [1]), ['0-2x1', '2-3x1', '3-0x1']);
+  assert.deepEqual(keys(4, false, [1, 3]), ['0-2x1']);
+  assert.deepEqual(keys(3, false, [0, 1]), []);
+  assert.deepEqual(keys(4, true), ['1-2x2', '3-0x2']);
+  assert.deepEqual(keys(6, true, [1, 3, 4]), ['1-2x1', '5-0x2']);
+});
+
+test('conflits : jetons donnés, Âge refait, ajouts à la main conservés', () => {
+  const g = game(3);
+  applyWar(g, 0, { picks: { '0-1': 0, '1-2': -1, '2-0': 0 }, dip: [] });
+  assert.deepEqual(g.tokens, [[2, 0, 0, 0], [0, 0, 0, 1], [0, 0, 0, 1]]);
+  assert.deepEqual(g.entries.mil, [2, -1, -1]);
+  applyWar(g, 1, { picks: { '0-1': 1, '1-2': 1, '2-0': 2 }, dip: [] });
+  assert.deepEqual(g.entries.mil, [0, 5, 1]);
+  g.tokens[0][2] += 1; g.entries.mil[0] += 5;
+  applyWar(g, 0, { picks: { '0-1': 1, '1-2': 1, '2-0': -1 }, dip: [] });
+  assert.deepEqual(g.tokens, [[0, 0, 1, 3], [2, 2, 0, 0], [0, 1, 0, 2]]);
+  assert.deepEqual(parseImport(exportText([g])), [g]);
+  // Total tapé au pavé : remplacé par les jetons des conflits connus.
+  g.tokens[1] = null; g.entries.mil[1] = 40;
+  applyWar(g, 2, { picks: { '0-1': -1, '1-2': -1, '2-0': -1 }, dip: [] });
+  assert.equal(g.entries.mil[1], 8);
+  const old = game(3); delete old.wars; delete old.step;
+  assert.deepEqual([cleanGame(old).wars, cleanGame(old).step], [[null, null, null], '']);
 });

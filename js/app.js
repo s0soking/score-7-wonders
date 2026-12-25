@@ -1,12 +1,13 @@
 import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, TOKEN_VALUES, WONDERS, activeCategories, canTeam, drawWonders, isRecord, podium, tokenPoints, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
 import { newGame, load, save, storage, SIDES, exportText, parseImport, mergeGames, unsaved, shouldRemind, loadPhoto, savePhoto } from './store.js';
+import { guideSteps, conflictPairs, pairKey, applyWar } from './guide.js';
 import { INFO, RULES, BOOKLETS } from './rules.js';
 import { watchUpdates, updateReady, applyUpdate, checkUpdate } from './update.js';
 import { showPodium } from './podium.js';
 import { revealCards } from './reveal.js';
 import { h, icon, openDialog } from './dom.js';
 
-const VERSION = '1.4';
+const VERSION = '1.5';
 const OTHER = 'Autre merveille';
 
 const SYMBOLS = [
@@ -19,6 +20,7 @@ const SYMBOLS = [
 const TOKENS = ['Âge I', 'Âge II', 'Âge III', 'Défaites'];
 
 const ICONS = {
+  back: 'M14.500 5l-7 7 7 7',
   dice: 'M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM8 8v.010M16 8v.010M12 12v.010M8 16v.010M16 16v.010',
   home: 'M3 10.500L12 3l9 7.500V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   gear: 'M12.220 2h-.440a2 2 0 0 0-2 2v.180a2 2 0 0 1-1 1.730l-.430.250a2 2 0 0 1-2 0l-.150-.080a2 2 0 0 0-2.730.730l-.220.380a2 2 0 0 0 .730 2.730l.150.100a2 2 0 0 1 1 1.720v.510a2 2 0 0 1-1 1.740l-.150.090a2 2 0 0 0-.730 2.730l.220.380a2 2 0 0 0 2.730.730l.150-.080a2 2 0 0 1 2 0l.430.250a2 2 0 0 1 1 1.730V20a2 2 0 0 0 2 2h.440a2 2 0 0 0 2-2v-.180a2 2 0 0 1 1-1.730l.430-.250a2 2 0 0 1 2 0l.150.080a2 2 0 0 0 2.730-.730l.220-.390a2 2 0 0 0-.730-2.730l-.150-.080a2 2 0 0 1-1-1.740v-.500a2 2 0 0 1 1-1.740l.150-.090a2 2 0 0 0 .730-2.730l-.220-.380a2 2 0 0 0-2.730-.730l-.150.080a2 2 0 0 1-2 0l-.430-.250a2 2 0 0 1-1-1.730V4a2 2 0 0 0-2-2zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6',
@@ -165,7 +167,7 @@ function sheetScreen() {
   const g = current(), cats = activeCategories(g.extensions), r = results(g), n = g.players.length;
   const cat = cats.find((c) => c.id === ui.cat) || cats[0];
   ui.cat = cat.id;
-  const label = (c) => rowLabel(g, c);
+  const label = (c) => rowLabel(g, c), guided = data.guide && !g.finished;
   const pick = (c, p) => { Object.assign(ui, { cat: c, p, fresh: true, minus: false }); render(); };
 
   const last = ui.p === n - 1;
@@ -173,12 +175,11 @@ function sheetScreen() {
 
   return [
     h('div', { class: 'bar' },
-      h('h1', null, 'Feuille de score'),
-      h('span', { class: 'dim used' }, extNames(g)),
+      guided ? guideBar(g) : [h('h1', null, 'Feuille de score'), h('span', { class: 'dim used' }, extNames(g))],
       updateButton(), iconButton('gear', 'Options', openSettings),
       g.finished
         ? h('button', { type: 'button', class: 'solid', onclick: () => go('board') }, 'Palmarès')
-        : h('button', { type: 'button', class: 'solid', onclick: askFinish }, 'Terminer la partie')),
+        : h('button', { type: 'button', class: guided && guideAt(g).step.key !== 'end' ? 'ghost' : 'solid', onclick: askFinish }, 'Terminer la partie')),
     h('div', { class: 'cols sheet' + (g.teams ? ' teams' : ''), style: { '--rows': cats.length } },
       h('div', { class: 'table' },
         h('table', { class: 'grid panel' + (n > 5 ? ' many' : '') },
@@ -244,6 +245,74 @@ function scienceTool(g) {
       h('p', null, placed ? `Symbole au choix placé au mieux : ${placed}.` : 'Ajoute un symbole au choix, l’app le place là où il rapporte le plus.')));
 }
 
+// ---------- Guide de partie ----------
+
+function guideAt(g) {
+  const steps = guideSteps(g.extensions), i = Math.max(0, steps.findIndex((s) => s.key === g.step));
+  return { steps, i, step: steps[i] };
+}
+
+// Une barre dans l'en-tête, à la place du titre : elle ne prend pas de place à la feuille.
+function guideBar(g) {
+  const { steps, i, step } = guideAt(g), war = /^mil/.test(step.key) ? +step.key[3] - 1 : -1;
+  const move = (d) => { g.step = steps[i + d].key; touch(g); render(); };
+  const settled = war >= 0 && g.wars[war];
+  return h('div', { class: 'guide', role: 'group', 'aria-label': 'Guide de partie' },
+    iconButton('back', 'Étape précédente', () => move(-1), { disabled: i === 0 }),
+    h('button', { type: 'button', class: 'now', 'data-k': 'g-now', 'aria-label': `${step.title}, ${step.text}. Détails`, onclick: () => showStep(g) },
+      h('b', null, step.title), h('small', null, settled ? step.text + ' : réglés' : step.text)),
+    war >= 0 && h('button', { type: 'button', class: settled ? 'ghost' : 'solid', 'data-k': 'g-war', onclick: () => askWar(g, war, move) }, settled ? 'Revoir' : 'Régler'),
+    i < steps.length - 1 && h('button', { type: 'button', class: war >= 0 && !settled ? 'ghost' : 'solid', 'data-k': 'g-next', onclick: () => move(1) }, war >= 0 && !settled ? 'Passer' : 'Suite'));
+}
+
+function showStep(g) {
+  const { steps, i, step } = guideAt(g);
+  openDialog(`${step.title} : ${step.text}`, h('div', { class: 'explain' }, h('ul', null, step.more.map((x) => h('li', null, x))),
+    steps[i + 1] && h('p', { class: 'note' }, `Ensuite : ${steps[i + 1].title}, ${steps[i + 1].text.toLowerCase()}.`)), [
+    { label: 'Fermer', kind: 'solid' },
+    { label: 'Masquer le guide', act: () => { data.guide = false; persist(); render(); } }
+  ]);
+}
+
+// Qui gagne entre voisins ? L'app donne ensuite les jetons aux deux joueurs.
+function askWar(g, age, move) {
+  const n = g.players.length, old = g.wars[age], picks = { ...old?.picks }, name = (p) => g.players[p].name;
+  let dip = [...(old?.dip || [])];
+  const list = h('div', { class: 'duels' }), error = h('p', { role: 'alert' });
+  const draw = () => {
+    error.textContent = '';
+    const pairs = conflictPairs(n, g.teams, dip);
+    list.replaceChildren(...pairs.map((pair) => {
+      const k = pairKey(pair);
+      return h('div', { class: 'duel', role: 'group', 'aria-label': `${name(pair.a)} contre ${name(pair.b)}` }, [[pair.a, name(pair.a)], [-1, 'Égalité'], [pair.b, name(pair.b)]].map(([v, t]) =>
+        h('button', { type: 'button', class: 'chip', 'data-k': `d${k}:${v}`, 'aria-pressed': String(picks[k] === v), onclick: () => { picks[k] = v; draw(); } }, t)));
+    }), ...(pairs.length ? [] : [h('p', null, 'Aucun conflit pendant cet Âge.')]));
+  };
+  draw();
+  const typed = g.players.some((_, p) => g.entries.mil[p] !== null && !g.tokens[p]);
+  const d = openDialog(`Conflits de l’Âge ${['I', 'II', 'III'][age]} : qui gagne ?`, h('div', null,
+    h('p', null, g.teams ? 'Touche le plus fort de chaque duel entre équipes voisines.' : 'Touche le plus fort de chaque paire de voisins, dans l’ordre de la feuille.'), list,
+    g.extensions.includes('cities') && h('div', { class: 'dip' }, h('p', null, 'Jeton Diplomatie utilisé par :'), h('div', { class: 'chips' }, g.players.map((pl, p) => {
+      const b = h('button', { type: 'button', class: 'chip', 'data-k': 'dip' + p, 'aria-pressed': String(dip.includes(p)), onclick: () => {
+        dip = dip.includes(p) ? dip.filter((x) => x !== p) : [...dip, p];
+        b.setAttribute('aria-pressed', String(dip.includes(p))); draw();
+      } }, pl.name);
+      return b;
+    }))),
+    g.extensions.includes('armada') && h('p', null, 'Un abordage ? Ajoute ensuite ses jetons à la main, sur la ligne militaire.'),
+    typed && h('p', null, 'Un total tapé au pavé sera remplacé par les jetons.'), error), [
+    { label: 'Donner les jetons', kind: 'solid', act: () => {
+      const pairs = conflictPairs(n, g.teams, dip), left = pairs.filter((x) => picks[pairKey(x)] === undefined).length;
+      if (left) { error.textContent = left > 1 ? `Il reste ${left} duels à régler.` : 'Il reste 1 duel à régler.'; return false; }
+      applyWar(g, age, { picks: Object.fromEntries(pairs.map((x) => [pairKey(x), picks[pairKey(x)]])), dip });
+      Object.assign(ui, { cat: 'mil', fresh: true, minus: false });
+      move(1);
+    } },
+    { label: 'Annuler' }
+  ]);
+  d.classList.add('wide');
+}
+
 // Jetons militaires : on compte, l'app additionne.
 function tokenTool(g) {
   const typed = g.entries.mil[ui.p] !== null && !g.tokens[ui.p];
@@ -270,7 +339,7 @@ function tokenTool(g) {
     h('div', { class: 'math' },
       h('div', { class: 'split' }, h('span', null, 'Victoires'), h('b', null, fmt(won))),
       h('div', { class: 'split' }, h('span', null, 'Défaites'), h('b', null, fmt(-s[3] || 0))),
-      g.teams && !typed && h('p', null, 'En équipes, chaque victoire ou défaite donne 2 jetons.'),
+      g.teams && !typed && h('p', null, 'En équipes : 2 jetons par conflit, ou 1 avec Diplomatie.'),
       typed && h('p', null, `Total tapé au pavé : ${fmt(g.entries.mil[ui.p])}.`, h('span', null, ' Ajouter un jeton le remplacera.'))));
 }
 
@@ -457,7 +526,7 @@ function setupScreen() {
       h('div', { class: 'players panel scroll' },
         h('div', { class: 'draw' }, h('h2', null, 'Joueurs autour de la table'),
           h('button', { type: 'button', class: 'ghost', 'data-k': 'draw', onclick: drawAll }, icon(ICONS.dice, 24, 2.2), ui.setup.drawn ? 'Relancer' : 'Tirer au sort')),
-        h('p', { class: 'dim' }, 'Tire les Merveilles au sort, ou choisis-les une par une.'),
+        h('p', { class: 'dim' }, data.guide ? 'Suis l’ordre de la table : le guide s’en sert pour les conflits entre voisins.' : 'Tire les Merveilles au sort, ou choisis-les une par une.'),
         h('datalist', { id: 'known' }, known.map((n) => h('option', { value: n }))),
         players.map((p, i) => {
           const who = tidy(p.name) || 'joueur ' + (i + 1);
@@ -611,7 +680,10 @@ function openSettings() {
   const extChips = g && choice(Object.entries(EXTENSIONS).map(([id, e]) => [id, e.name]), (id) => g.extensions.includes(id), (id) => { g.extensions = toggled(g.extensions, id); touch(g); render(); });
   const extNote = g && h('p');
   const lock = h('button', { type: 'button', class: 'switch', role: 'switch', onclick: () => { data.lockExt = !data.lockExt; persist(); showLock(); } },
-    h('span', null, h('b', null, 'Verrouiller les extensions'), h('small', null, 'Elles se choisissent avant le début de la partie')), h('span', { class: 'track' }));
+    h('span', null, h('b', null, 'Verrouiller les extensions'), h('small', null, 'Figées une fois la partie lancée')), h('span', { class: 'track' }));
+  const guide = h('button', { type: 'button', class: 'switch', role: 'switch', 'data-k': 'o-guide', 'aria-checked': String(data.guide), onclick: () => {
+    data.guide = !data.guide; guide.setAttribute('aria-checked', String(data.guide)); persist(); if (g) render();
+  } }, h('span', null, h('b', null, 'Guide de partie'), h('small', null, 'Suit les Âges en haut de la feuille')), h('span', { class: 'track' }));
   const showLock = () => {
     lock.setAttribute('aria-checked', String(data.lockExt));
     if (!g) return;
@@ -621,7 +693,7 @@ function openSettings() {
   showLock();
 
   const d = openDialog('Options', h('div', { class: 'options' },
-    h('section', null, h('h3', null, g ? 'Cette partie' : 'Parties'), extChips, extNote, lock,
+    h('section', null, h('h3', null, g ? 'Cette partie' : 'Parties'), extChips, extNote, h('div', { class: 'duo' }, guide, lock),
       g && h('div', { class: 'stack row' },
         h('button', { type: 'button', class: 'ghost', onclick: () => { d.close(); go('home'); } }, 'Accueil'),
         h('button', { type: 'button', class: 'ghost', onclick: () => { d.close(); go('rules'); } }, 'Règles du jeu'))),

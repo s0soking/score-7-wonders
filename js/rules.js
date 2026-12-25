@@ -6,7 +6,7 @@ export const INFO = {
     what: 'Tes victoires et tes défaites contre tes deux voisins, à la fin de chaque Âge.',
     how: ['Victoire : +1 à l’Âge I, +3 à l’Âge II, +5 à l’Âge III.', 'Défaite : −1, quel que soit l’Âge.', 'Force égale : aucun jeton.', 'Additionne tous tes jetons. Le total peut être négatif.'],
     example: 'Deux victoires à l’Âge II et une défaite : 3 + 3 − 1 = 5 points.',
-    teams: 'En équipes : pas de conflit avec ton équipier, et 2 jetons au lieu d’un contre ton autre voisin.'
+    teams: 'En équipes : pas de conflit avec ton équipier, et 2 jetons au lieu d’un contre ton autre voisin. Si l’un de vous deux utilise Diplomatie, un seul jeton.'
   },
   coin: {
     what: 'Les pièces qui te restent à la fin de la partie.',

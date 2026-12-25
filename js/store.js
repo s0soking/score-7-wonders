@@ -1,6 +1,8 @@
 // Sauvegarde sur l'iPad. Les parties vont dans localStorage, la photo de fond dans IndexedDB.
 import { CATEGORIES, EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, tokenPoints, results } from './score.js';
 
+import { cleanWars } from './guide.js';
+
 const KEY = 'score7w';
 const FORMAT = 1;
 
@@ -15,13 +17,15 @@ export function newGame(players, extensions, teams = false) {
     players: players.map(({ name, wonder, side }) => ({ name, wonder, side: side || '' })),
     entries: Object.fromEntries(CATEGORIES.map((c) => [c.id, players.map(() => null)])),
     // Détail des jetons militaires, ou null si le total est tapé au pavé. Le score reste dans entries.mil.
-    tokens: players.map(() => null)
+    tokens: players.map(() => null),
+    // Guide : étape en cours, et conflits militaires réglés pour chaque Âge.
+    step: '', wars: [null, null, null]
   };
 }
 
-// milPad : conflits militaires saisis au pavé.
+// guide : barre de suivi affichée pendant la partie. milPad : conflits militaires saisis au pavé.
 // lockExt : extensions figées une fois la partie lancée. digits : police des grands chiffres. lastExport : date du dernier fichier de sauvegarde.
-const empty = () => ({ format: FORMAT, games: [], glass: false, digits: 'marcellus', lastExport: '', lockExt: true, milPad: false });
+const empty = () => ({ format: FORMAT, games: [], glass: false, digits: 'marcellus', lastExport: '', lockExt: true, milPad: false, guide: true });
 export const SIDES = { '': 'Face', jour: 'Jour', nuit: 'Nuit' };
 
 // `ok` passe à false si le navigateur refuse d'enregistrer : l'app l'affiche au lieu de perdre les scores en silence.
@@ -34,7 +38,7 @@ export function load() {
     if (!text) return empty();
     const data = JSON.parse(text);
     return { ...empty(), games: data.games.map(cleanGame), glass: data.glass === true, lockExt: data.lockExt !== false,
-      milPad: data.milPad === true,
+      milPad: data.milPad === true, guide: data.guide !== false,
       digits: data.digits === 'commissioner' ? 'commissioner' : 'marcellus', lastExport: isDate(data.lastExport) ? data.lastExport : '' };
   } catch (e) {
     // Des données illisibles sont mises de côté, jamais écrasées.
@@ -46,7 +50,7 @@ export function load() {
 
 export function save(data) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ format: FORMAT, games: data.games, glass: data.glass, digits: data.digits, lastExport: data.lastExport, lockExt: data.lockExt, milPad: data.milPad }));
+    localStorage.setItem(KEY, JSON.stringify({ format: FORMAT, games: data.games, glass: data.glass, digits: data.digits, lastExport: data.lastExport, lockExt: data.lockExt, milPad: data.milPad, guide: data.guide }));
     storage.ok = true;
   } catch {
     storage.ok = false;
@@ -105,7 +109,8 @@ export function cleanGame(g) {
     finished: g.finished === true,
     extensions: Object.keys(EXTENSIONS).filter((e) => g.extensions.includes(e)),
     teams: g.teams === true && (players.length === 4 || players.length === 6),
-    players, entries, tokens
+    players, entries, tokens,
+    step: typeof g.step === 'string' ? g.step.slice(0, 12) : '', wars: cleanWars(g.wars, players.length)
   };
 }
 

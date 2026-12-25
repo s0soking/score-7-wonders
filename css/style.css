@@ -218,6 +218,20 @@ option,optgroup{background:#1E1E21;color:#F2F2F4}
 @media (max-height:800px) and (min-width:900px){.wcard{width:180px;height:232px}.stage{gap:26px}}
 @media (max-width:899px){.deal{max-width:660px}.wcard{width:190px;height:240px}}
 
+/* Guide de partie */
+.guide{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+.now{flex:1;min-width:0;height:48px;background:none;text-align:left;padding:0 6px;display:flex;flex-direction:column;justify-content:center}
+.now b{font:400 23px/26px Marcellus,serif}.now b,.now small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.now small{font-size:15px;line-height:19px;color:var(--dim)}
+.guide .solid,.guide .ghost{flex-shrink:0}.guide+.ghost{margin-left:4px}
+.guide .iconic:disabled{opacity:.35}
+.duels{display:flex;flex-direction:column;gap:8px;margin:14px 0}
+.duel{display:grid;grid-template-columns:minmax(0,1fr) 104px minmax(0,1fr);gap:8px}
+.duel .chip{padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duels .chip[aria-pressed=true]{background:#F2F2F4;border-color:#F2F2F4;color:#121214;font-weight:600}
+.dip .chips{margin:8px 0 12px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}.options .duo .switch{padding:8px 14px;gap:10px;min-height:76px}.duo .switch b{font-size:17px}.duo .switch small{font-size:14px;line-height:18px}
+
 /* Écran de fin */
 .finish{gap:26px;overflow:hidden}
 .headline{text-align:center}.headline h1{font-size:40px}.headline p{margin-top:8px;font-size:18px;line-height:25px;color:var(--dim)}

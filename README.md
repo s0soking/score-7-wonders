@@ -32,6 +32,7 @@ Le numéro affiché dans Options est `VERSION`, dans `js/app.js`.
 - `js/score.js` : calcul des points
 - `js/store.js` : sauvegarde, export et import
 - `js/app.js` : écrans
+- `js/guide.js` : étapes du guide et conflits entre voisins
 - `js/podium.js` : écran de fin de partie
 - `js/reveal.js` : animation du tirage au sort
 - `js/rules.js` : règles et explications affichées
