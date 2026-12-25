@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { bestScience, results, leaderboard, activeCategories } from '../js/score.js';
 import { newGame, exportText, parseImport, mergeGames, cleanGame, unsaved, shouldRemind } from '../js/store.js';
 import { canTeam, isRecord, podium, WONDERS, drawWonders, tokenPoints } from '../js/score.js';
-import { applySea, applyWar, navalPoints, conflictPairs, guideSteps, pairKey, turns } from '../js/guide.js';
+import { applySea, applyWar, navalPoints, warTokens, conflictPairs, guideSteps, pairKey, turns } from '../js/guide.js';
 import { seatPosition, sit, tapSeat } from '../js/seats.js';
 import { INFO } from '../js/rules.js';
 import { CATEGORIES } from '../js/score.js';
@@ -315,4 +315,20 @@ test('conflits navals : points notés, Âge refait, ajouts à la main conservés
   assert.deepEqual(cleanGame({ ...g, seas: [[1, 2], [1, 'x', 2], [0, 0, 3]] }).seas, [null, null, [0, 0, 3]]);
   const old = game(3); delete old.seas;
   assert.deepEqual(cleanGame(old).seas, [null, null, null]);
+});
+
+test('abordages : un jeton de plus, même en équipes et malgré Diplomatie', () => {
+  const picks = { '1-2': 1, '3-0': -1 };
+  assert.deepEqual(warTokens(4, true, { picks, dip: [], boards: [{ a: 0, b: 2, w: 0 }] }), [[1, 0], [2, 0], [0, 3], [0, 0]]);
+  assert.deepEqual(warTokens(3, false, { picks: { '0-1': -1 }, dip: [2], boards: [{ a: 0, b: 2, w: 2 }, { a: 1, b: 2, w: -1 }] }), [[0, 1], [0, 0], [1, 0]]);
+  const g = game(3), even = { '0-1': -1, '1-2': -1, '2-0': -1 };
+  applyWar(g, 2, { picks: even, dip: [], boards: [{ a: 0, b: 1, w: 0 }, { a: 2, b: 1, w: 2 }] });
+  assert.deepEqual(g.entries.mil, [5, -2, 5]);
+  assert.deepEqual(parseImport(exportText([g])), [g]);
+  applyWar(g, 2, { picks: even, dip: [], boards: [] });
+  assert.deepEqual(g.entries.mil, [0, 0, 0]);
+  g.wars[2].boards = [{ a: 1, b: 1, w: 1 }, { a: 0, b: 9, w: 0 }, null, { a: 0, b: 1, w: 2 }];
+  assert.deepEqual(cleanGame(g).wars[2].boards, []);
+  delete g.wars[2].boards;
+  assert.deepEqual(cleanGame(g).wars[2].boards, []);
 });

@@ -17,7 +17,7 @@ export function guideSteps(ext) {
     add('play' + n, age, `${t} tours, passez à ${side}`, [`Distribuez ${t + 1} cartes à chacun.`, `Après chaque tour, passez votre main à ${side}.`, 'Au dernier tour, jouez une carte et défaussez l’autre.',
       i === 2 && 'C’est l’Âge des guildes, les cartes violettes.', has('edifice') && 'En construisant une étape de Merveille, vous pouvez payer pour participer à l’édifice, une fois par Âge.']);
     if (has('edifice')) add('edi' + n, age, 'Vérifiez l’édifice', ['S’il reste un pion sur la carte, l’édifice échoue : ceux qui n’ont pas participé subissent la pénalité.', `Qui ne peut pas la payer en entier prend une dette de −${[2, 3, 5][i]}.`]);
-    add('mil' + n, age, 'Conflits militaires', [`Comparez votre force avec chaque voisin. Victoire : +${TOKEN_VALUES[i]}. Défaite : −1. Égalité : rien.`, 'Touche « Régler » et indique qui gagne : l’app donne les jetons.']);
+    add('mil' + n, age, 'Conflits militaires', [`Comparez votre force avec chaque voisin. Victoire : +${TOKEN_VALUES[i]}. Défaite : −1. Égalité : rien.`, has('armada') && 'Un abordage ajoute un conflit contre le joueur désigné par la carte. Ajoute-le dans « Régler ».', 'Touche « Régler » et indique qui gagne : l’app donne les jetons.']);
     if (has('armada')) add('nav' + n, age, 'Conflits navals', [`Comparez la force navale de tous les joueurs. 1er : +${NAVAL[i][0]}. 2e : +${NAVAL[i][1]}. Dernier : −${n}.`, 'Égalité pour la 1re place : chacun prend le jeton du 2e, et personne d’autre n’en gagne. Égalité pour la 2e place : aucun jeton. Tous à égalité : rien.', 'Touche « Régler » et indique la force de chacun : l’app classe et note les points.']);
   });
   add('end', 'Fin de partie', 'Comptez vos points', ['Remplissez la feuille ligne par ligne. Touche le nom d’une catégorie pour savoir comment la compter.', 'Ensuite, touche « Terminer la partie ».']);
@@ -39,6 +39,7 @@ export function conflictPairs(count, teams, dip = []) {
 export const pairKey = ({ a, b }) => a + '-' + b;
 
 // Jetons gagnés pendant un Âge : [victoires, défaites] par joueur. `war.picks` : gagnant de chaque paire, ou -1 pour une égalité.
+// `war.boards` (Armada) : abordages { a, b, w }, un conflit de plus entre a et b. Un seul jeton, même en équipes, et Diplomatie n'y change rien.
 export function warTokens(count, teams, war) {
   const got = Array.from({ length: count }, () => [0, 0]);
   if (!war) return got;
@@ -48,11 +49,17 @@ export function warTokens(count, teams, war) {
     got[w][0] += pair.tokens;
     got[w === pair.a ? pair.b : pair.a][1] += pair.tokens;
   }
+  for (const { a, b, w } of war.boards || []) {
+    if (w !== a && w !== b) continue;
+    got[w][0] += 1;
+    got[w === a ? b : a][1] += 1;
+  }
   return got;
 }
 
 // Enregistre les conflits d'un Âge (0 à 2). Refaire un Âge remplace son résultat, sans toucher aux jetons ajoutés à la main.
-export function applyWar(game, age, war) {
+export function applyWar(game, age, { picks, dip, boards = [] }) {
+  const war = { picks, dip, boards };
   const n = game.players.length, before = warTokens(n, game.teams, game.wars[age]), after = warTokens(n, game.teams, war);
   game.wars[age] = war;
   const all = game.wars.map((w) => warTokens(n, game.teams, w));
@@ -100,6 +107,7 @@ export function cleanWars(wars, count) {
     const w = Array.isArray(wars) ? wars[i] : null;
     if (!w || typeof w.picks !== 'object' || !w.picks || !Array.isArray(w.dip)) return null;
     const ok = (x) => Number.isInteger(x) && x >= -1 && x < count;
-    return { picks: Object.fromEntries(Object.entries(w.picks).filter(([k, v]) => /^\d-\d$/.test(k) && ok(v))), dip: w.dip.filter((x) => ok(x) && x >= 0) };
+    return { picks: Object.fromEntries(Object.entries(w.picks).filter(([k, v]) => /^\d-\d$/.test(k) && ok(v))), dip: w.dip.filter((x) => ok(x) && x >= 0),
+      boards: (Array.isArray(w.boards) ? w.boards : []).filter((x) => x && ok(x.a) && ok(x.b) && x.a >= 0 && x.b >= 0 && x.a !== x.b && [x.a, x.b, -1].includes(x.w)).map(({ a, b, w: won }) => ({ a, b, w: won })) };
   });
 }

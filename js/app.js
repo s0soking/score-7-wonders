@@ -278,21 +278,35 @@ function showStep(g) {
 // Qui gagne entre voisins ? L'app donne ensuite les jetons aux deux joueurs.
 function askWar(g, age, move) {
   const n = g.players.length, old = g.wars[age], picks = { ...old?.picks }, name = (p) => g.players[p].name;
-  let dip = [...(old?.dip || [])];
+  let dip = [...(old?.dip || [])], adding = null;
+  const boards = (old?.boards || []).map((x) => ({ ...x })), boarding = h('div', { class: 'boarding' });
   const list = h('div', { class: 'duels' }), error = h('p', { role: 'alert' });
   const draw = () => {
     error.textContent = '';
     const pairs = conflictPairs(n, g.teams, dip);
+    const duel = (a, b, won, key, pick, extra) => h('div', { class: 'duel' + (extra ? ' extra' : ''), role: 'group', 'aria-label': `${extra ? 'Abordage, ' : ''}${name(a)} contre ${name(b)}` },
+      [[a, name(a)], [-1, 'Égalité'], [b, name(b)]].map(([v, t]) =>
+        h('button', { type: 'button', class: 'chip', 'data-k': `${key}:${v}`, 'aria-pressed': String(won === v), onclick: () => { pick(v); draw(); } }, t)), extra);
     list.replaceChildren(...pairs.map((pair) => {
       const k = pairKey(pair);
-      return h('div', { class: 'duel', role: 'group', 'aria-label': `${name(pair.a)} contre ${name(pair.b)}` }, [[pair.a, name(pair.a)], [-1, 'Égalité'], [pair.b, name(pair.b)]].map(([v, t]) =>
-        h('button', { type: 'button', class: 'chip', 'data-k': `d${k}:${v}`, 'aria-pressed': String(picks[k] === v), onclick: () => { picks[k] = v; draw(); } }, t)));
-    }), ...(pairs.length ? [] : [h('p', null, 'Aucun conflit pendant cet Âge.')]));
+      return duel(pair.a, pair.b, picks[k], 'd' + k, (v) => { picks[k] = v; });
+    }), ...(pairs.length ? [] : [h('p', null, 'Aucun conflit entre voisins pendant cet Âge.')]));
+    // Abordages : on désigne l'attaquant, puis sa cible, et le duel s'ajoute.
+    if (!g.extensions.includes('armada')) return;
+    boarding.replaceChildren(...(boards.length ? [h('p', null, 'Abordages')] : []), ...boards.map((x, i) => duel(x.a, x.b, x.w, 'b' + i, (v) => { x.w = v; },
+      h('button', { type: 'button', class: 'chip', 'data-k': 'b-rm' + i, 'aria-label': 'Retirer cet abordage', onclick: () => { boards.splice(i, 1); draw(); } }, '×'))),
+    adding
+      ? h('div', null, h('p', null, adding.a === undefined ? 'Abordage : qui a joué la carte ?' : `Qui est visé par ${name(adding.a)} ?`),
+        h('div', { class: 'chips' }, g.players.map((pl, p) => p !== adding.a && h('button', { type: 'button', class: 'chip', 'data-k': 'b-who' + p, onclick: () => {
+          if (adding.a === undefined) adding = { a: p }; else { boards.push({ a: adding.a, b: p }); adding = null; }
+          draw();
+        } }, pl.name)), h('button', { type: 'button', class: 'chip', 'data-k': 'b-no', onclick: () => { adding = null; draw(); } }, 'Annuler l’abordage')))
+      : h('button', { type: 'button', class: 'chip', 'data-k': 'b-add', onclick: () => { adding = {}; draw(); } }, 'Ajouter un abordage'));
   };
   draw();
   const typed = g.players.some((_, p) => g.entries.mil[p] !== null && !g.tokens[p]);
   const d = openDialog(`Conflits de l’Âge ${['I', 'II', 'III'][age]} : qui gagne ?`, h('div', null,
-    h('p', null, g.teams ? 'Touche le plus fort de chaque duel entre équipes voisines.' : 'Touche le plus fort de chaque paire de voisins, dans l’ordre de la feuille.'), list,
+    h('p', null, g.teams ? 'Touche le plus fort de chaque duel entre équipes voisines.' : 'Touche le plus fort de chaque paire de voisins, dans l’ordre de la feuille.'), list, g.extensions.includes('armada') && boarding,
     g.extensions.includes('cities') && h('div', { class: 'dip' }, h('p', null, 'Jeton Diplomatie utilisé par :'), h('div', { class: 'chips' }, g.players.map((pl, p) => {
       const b = h('button', { type: 'button', class: 'chip', 'data-k': 'dip' + p, 'aria-pressed': String(dip.includes(p)), onclick: () => {
         dip = dip.includes(p) ? dip.filter((x) => x !== p) : [...dip, p];
@@ -300,18 +314,18 @@ function askWar(g, age, move) {
       } }, pl.name);
       return b;
     }))),
-    g.extensions.includes('armada') && h('p', null, 'Un abordage ? Ajoute ensuite ses jetons à la main, sur la ligne militaire.'),
     typed && h('p', null, 'Un total tapé au pavé sera remplacé par les jetons.'), error), [
     { label: 'Donner les jetons', kind: 'solid', act: () => {
-      const pairs = conflictPairs(n, g.teams, dip), left = pairs.filter((x) => picks[pairKey(x)] === undefined).length;
+      const pairs = conflictPairs(n, g.teams, dip), left = pairs.filter((x) => picks[pairKey(x)] === undefined).length + boards.filter((x) => x.w === undefined).length;
+      if (adding) { error.textContent = 'Termine l’abordage, ou annule-le.'; return false; }
       if (left) { error.textContent = left > 1 ? `Il reste ${left} duels à régler.` : 'Il reste 1 duel à régler.'; return false; }
-      applyWar(g, age, { picks: Object.fromEntries(pairs.map((x) => [pairKey(x), picks[pairKey(x)]])), dip });
+      applyWar(g, age, { picks: Object.fromEntries(pairs.map((x) => [pairKey(x), picks[pairKey(x)]])), dip, boards });
       Object.assign(ui, { cat: 'mil', fresh: true, minus: false });
       move(1);
     } },
     { label: 'Annuler' }
   ]);
-  d.classList.add('wide');
+  d.classList.add('wide', 'war');
 }
 
 // Force navale de chacun : l'app classe les joueurs et note les points.

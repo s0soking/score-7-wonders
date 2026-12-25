@@ -229,6 +229,10 @@ option,optgroup{background:#1E1E21;color:#F2F2F4}
 .duel{display:grid;grid-template-columns:minmax(0,1fr) 104px minmax(0,1fr);gap:8px}
 .duel .chip{padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .duels .chip[aria-pressed=true]{background:#F2F2F4;border-color:#F2F2F4;color:#121214;font-weight:600}
+/* Abordages */
+.boarding{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;align-items:stretch}.boarding>.chip{align-self:flex-start}.boarding .chips{margin-top:8px}
+.duel.extra{grid-template-columns:minmax(0,1fr) 104px minmax(0,1fr) 44px;padding-left:10px;border-left:3px solid #3F87A3}
+.boarding .duel .chip[aria-pressed=true]{background:#F2F2F4;border-color:#F2F2F4;color:#121214;font-weight:600}
 .dip .chips{margin:8px 0 12px}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}.options .duo .switch{padding:8px 14px;gap:10px;min-height:76px}.duo .switch b{font-size:17px}.duo .switch small{font-size:14px;line-height:18px}
 
@@ -237,7 +241,7 @@ option,optgroup{background:#1E1E21;color:#F2F2F4}
 .symbol.fleet{display:grid;grid-template-columns:minmax(0,1fr) 48px 44px 48px 56px;gap:8px;align-items:center;margin:0;padding:0}
 .who-sea{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .fleet b{width:auto}.gain{text-align:right;font-size:19px;font-weight:600;color:var(--dim)}.gain.up{color:#8FD3B0}.gain.down{color:#F0A3A3}
-.sea>.stack{flex-direction:row}.sea>.stack button{flex:1}
+.sea>.stack,.war>.stack{flex-direction:row}.sea>.stack button,.war>.stack button{flex:1}
 
 /* Placement autour de la table */
 .seating{--seat:94px}
