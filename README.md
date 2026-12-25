@@ -39,6 +39,7 @@ Le numéro affiché dans Options est `VERSION`, dans `js/app.js`.
 - `js/art.js` : illustrations originales
 - `js/podium.js` : écran de fin de partie
 - `js/reveal.js` : animation du tirage au sort
+- `js/motion.js` : mosaïque entre les écrans, ouverture et changement d'Âge
 - `js/rules.js` : règles et explications affichées
 - `js/update.js` : détection des mises à jour
 - `sw.js` : mode hors ligne

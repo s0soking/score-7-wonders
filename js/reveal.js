@@ -4,7 +4,10 @@ import { h, icon } from './dom.js';
 
 const OUT = 'cubic-bezier(.16,.84,.3,1)';
 let running = [];
-export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let still = false;
+// Animations coupées : par l'interrupteur des options, ou par le réglage de l'iPad.
+export const setStill = (on) => { still = on; };
+export const calm = () => still || matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function play(el, frames, opt) {
   const a = el.animate(frames, { fill: 'backwards', ...opt });
   running.push(a);

@@ -9,10 +9,11 @@ import { guideSteps, conflictPairs, pairKey, applyWar, applySea, navalPoints, se
 import { INFO, RULES, BOOKLETS } from './rules.js';
 import { watchUpdates, updateReady, applyUpdate, checkUpdate } from './update.js';
 import { showPodium } from './podium.js';
-import { revealCards } from './reveal.js';
+import { mosaic, opening, carve, section } from './motion.js';
+import { revealCards, setStill } from './reveal.js';
 import { h, icon, openDialog } from './dom.js';
 
-const VERSION = '1.8';
+const VERSION = '1.9';
 const OTHER = 'Autre merveille';
 
 const SYMBOLS = [
@@ -93,9 +94,11 @@ function render() {
   if (key) app.querySelector(`[data-k="${key}"]`)?.focus({ preventScroll: true });
 }
 function go(screen) {
+  const from = ui.screen;
   ui.screen = screen;
   app.replaceChildren();
   render();
+  if (from && from !== screen) mosaic();
 }
 function openSheet(g, samePlace) {
   Object.assign(ui, { gameId: g.id, fresh: true, minus: false }, !(samePlace && ui.gameId === g.id) && { cat: 'mil', p: 0 });
@@ -151,7 +154,11 @@ function rulesScreen() {
       live && h('button', { type: 'button', class: 'solid', onclick: () => openSheet(live, true) }, 'Retour à la partie')),
     h('div', { class: 'cols' },
       h('nav', { class: 'toc panel scroll', 'aria-label': 'Chapitres' }, pages.map((t, k) =>
-        h('button', { type: 'button', 'data-k': 'r' + k, 'aria-current': k === i ? 'true' : null, onclick: () => { ui.rule = k; render(); app.querySelector('.prose').scrollTop = 0; } }, t))),
+        h('button', { type: 'button', 'data-k': 'r' + k, 'aria-current': k === i ? 'true' : null, onclick: () => {
+          const was = app.querySelector('.toc [aria-current]')?.getBoundingClientRect();
+          ui.rule = k; render(); app.querySelector('.prose').scrollTop = 0;
+          section(app.querySelector('.toc'), was, app.querySelector('.prose'));
+        } }, t))),
       h('article', { class: 'prose panel scroll' }, h('h2', null, pages[i]),
         i < RULES.length ? prose(RULES[i].body) : i === RULES.length ? effectsPage(ui.fx, live ? live.extensions : every, every, (c) => { Object.assign(ui.fx, c); render(); }) : [
           h('p', null, 'Ce résumé est écrit pour l’app. En cas de doute, le livret de ta boîte fait foi. Ces liens demandent du réseau.'),
@@ -263,7 +270,12 @@ function guideAt(g) {
 // Une barre dans l'en-tête, à la place du titre : elle ne prend pas de place à la feuille.
 function guideBar(g) {
   const { steps, i, step } = guideAt(g), sea = /^nav/.test(step.key), war = sea || /^mil/.test(step.key) ? +step.key[3] - 1 : -1;
-  const move = (d) => { g.step = steps[i + d].key; touch(g); render(); };
+  const age = (s) => s.key.match(/\d$/)?.[0];
+  const move = (d) => {
+    const to = steps[i + d];
+    g.step = to.key; touch(g); render();
+    if (d > 0 && age(to) && age(to) !== age(step)) carve(to.title);
+  };
   const settled = war >= 0 && (sea ? g.seas : g.wars)[war];
   return h('div', { class: 'guide', role: 'group', 'aria-label': 'Guide de partie' },
     iconButton('back', 'Étape précédente', () => move(-1), { disabled: i === 0 }),
@@ -757,6 +769,10 @@ function openSettings() {
     h('button', { type: 'button', class: 'ghost', onclick: async () => { await savePhoto(null).catch(() => {}); applyLook(); say('Photo retirée.'); } }, 'Retirer la photo'));
   photoRow.hidden = !data.glass;
 
+  const motion = h('button', { type: 'button', class: 'switch', role: 'switch', 'data-k': 'o-motion', 'aria-checked': String(data.motion), onclick: () => {
+    data.motion = !data.motion; setStill(!data.motion); persist(); motion.setAttribute('aria-checked', String(data.motion));
+  } }, h('span', null, h('b', null, 'Animations'), h('small', null, 'Mosaïque, colonnes, cartes et podium')), h('span', { class: 'track' }));
+
   const g = ui.screen === 'sheet' ? current() : null;
   const choice = (list, isOn, pick) => h('div', { class: 'chips', role: 'group' }, list.map(([id, label]) => {
     const b = h('button', { type: 'button', class: 'chip', 'aria-pressed': String(isOn(id)), onclick: () => {
@@ -795,7 +811,7 @@ function openSettings() {
     h('section', null, h('h3', null, 'Apparence'),
       h('div', { class: 'line' }, h('span', null, 'Grands chiffres'),
         choice([['marcellus', 'Marcellus'], ['commissioner', 'Commissioner']], (id) => data.digits === id, (id) => { data.digits = id; persist(); applyLook(); })),
-      glass, photoRow),
+      h('div', { class: 'duo' }, glass, motion), photoRow),
     h('section', null, h('h3', null, 'Sauvegarde'), saved,
     h('div', { class: 'stack row' },
       h('button', { type: 'button', class: 'ghost', disabled: !data.games.length, onclick: () => exportGames((t) => { say(t); saved.textContent = late(); if (ui.screen === 'home') render(); }) }, 'Exporter'),
@@ -858,9 +874,11 @@ async function applyLook() {
 // ---------- Démarrage ----------
 
 applyLook();
+setStill(!data.motion);
 document.getElementById('warning').hidden = storage.ok;
 const live = running();
 if (live) openSheet(live); else go('home');
+opening();
 
 // N'interrompt pas la saisie d'un nom : l'icône apparaîtra au prochain écran.
 watchUpdates(() => { if (document.activeElement?.tagName !== 'INPUT') render(); });
