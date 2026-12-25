@@ -6,7 +6,7 @@ import { h, icon, openDialog } from './dom.js';
 
 const WONDERS = ['Alexandrie', 'Babylone', 'Éphèse', 'Gizeh', 'Halicarnasse', 'Olympie', 'Rhodes'];
 const MORE_WONDERS = ['Abou Simbel', 'Byzance', 'Carthage', 'Pétra', 'Rome', 'Syracuse', 'Ur'];
-const VERSION = '1.1';
+const VERSION = '1.1.1';
 const OTHER = 'Autre merveille';
 
 const SYMBOLS = [
@@ -29,7 +29,7 @@ const ICONS = {
   nuit: 'M13.500 9.700A6 6 0 1 1 6.300 2.500a5 5 0 0 0 7.200 7.200z'
 };
 const iconButton = (name, label, onclick, extra) => h('button', { type: 'button', class: 'ghost iconic', 'data-k': 'i-' + name, 'aria-label': label, title: label, onclick, ...extra }, icon(ICONS[name], 24, 1.8));
-const sideIcon = (side) => side && h('span', { class: 'face ' + side }, icon(ICONS[side], 16, 1.7));
+const sideIcon = (side) => side && icon(ICONS[side], 16, 1.5);
 
 const HINTS = {
   coin: '3 pièces valent 1 point. Les pièces départagent aussi les égalités.',
@@ -180,7 +180,7 @@ function sheetScreen() {
             h('th', { scope: 'col' }, h('div', { class: 'corner' }, 'Catégorie')),
             g.players.map((pl, p) => h('th', { scope: 'col' },
               h('button', { type: 'button', class: 'who', 'aria-label': `${pl.name}, ${pl.wonder}${pl.side ? ', face ' + SIDES[pl.side] : ''}, modifier`, onclick: () => editPlayer(g, p) },
-                h('b', null, h('span', null, pl.name), sideIcon(pl.side)), h('small', null, pl.wonder)))))),
+                h('b', null, pl.name), h('small', null, h('span', null, pl.wonder), sideIcon(pl.side))))))),
           h('tbody', null, cats.map((c) => h('tr', { class: 'c-' + c.id },
             h('th', { scope: 'row' }, h('button', { type: 'button', class: 'label', 'data-k': 'l-' + c.id, 'aria-label': label(c) + ', explications', onclick: () => showInfo(g, c) },
               h('span', null, label(c)), icon(ICONS.info, 24, 1.8))),
