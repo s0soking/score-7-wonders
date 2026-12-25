@@ -2,6 +2,8 @@
 import { TOKEN_VALUES, MAX_SYMBOLS, tokenPoints } from './score.js';
 
 const ROMAN = ['I', 'II', 'III'];
+// Conflits navals : jetons du 1er et du 2e selon l'Âge. Le dernier perd 1, 2 ou 3 points.
+const NAVAL = [[3, 1], [5, 3], [7, 5]];
 export const turns = (ext) => 6 + ext.includes('cities') + ext.includes('armada');
 
 // Chaque étape : clé stable (la position survit à un changement d'extension), titre, résumé, détails.
@@ -16,7 +18,7 @@ export function guideSteps(ext) {
       i === 2 && 'C’est l’Âge des guildes, les cartes violettes.', has('edifice') && 'En construisant une étape de Merveille, vous pouvez payer pour participer à l’édifice, une fois par Âge.']);
     if (has('edifice')) add('edi' + n, age, 'Vérifiez l’édifice', ['S’il reste un pion sur la carte, l’édifice échoue : ceux qui n’ont pas participé subissent la pénalité.', `Qui ne peut pas la payer en entier prend une dette de −${[2, 3, 5][i]}.`]);
     add('mil' + n, age, 'Conflits militaires', [`Comparez votre force avec chaque voisin. Victoire : +${TOKEN_VALUES[i]}. Défaite : −1. Égalité : rien.`, 'Touche « Régler » et indique qui gagne : l’app donne les jetons.']);
-    if (has('armada')) add('nav' + n, age, 'Conflits navals', [`Comparez la force navale de tous les joueurs. 1er : +${[3, 5, 7][i]}. 2e : +${[1, 3, 5][i]}. Dernier : −${n}.`, 'Gardez vos jetons devant vous : leur total se note à la fin.']);
+    if (has('armada')) add('nav' + n, age, 'Conflits navals', [`Comparez la force navale de tous les joueurs. 1er : +${NAVAL[i][0]}. 2e : +${NAVAL[i][1]}. Dernier : −${n}.`, 'Égalité pour la 1re place : chacun prend le jeton du 2e, et personne d’autre n’en gagne. Égalité pour la 2e place : aucun jeton. Tous à égalité : rien.', 'Touche « Régler » et indique la force de chacun : l’app classe et note les points.']);
   });
   add('end', 'Fin de partie', 'Comptez vos points', ['Remplissez la feuille ligne par ligne. Touche le nom d’une catégorie pour savoir comment la compter.', 'Ensuite, touche « Terminer la partie ».']);
   return steps.map((s) => ({ ...s, more: s.more.filter(Boolean) }));
@@ -64,6 +66,32 @@ export function applyWar(game, age, war) {
     game.tokens[p] = t.map((x) => Math.max(0, Math.min(MAX_SYMBOLS, x)));
     game.entries.mil[p] = tokenPoints(game.tokens[p]);
   }
+}
+
+// Points navals d'un Âge, d'après la force de chacun. Chacun joue pour soi, même en équipes.
+export function navalPoints(age, forces) {
+  const top = Math.max(...forces), low = Math.min(...forces);
+  if (top === low) return forces.map(() => 0);
+  const next = Math.max(...forces.filter((x) => x < top)), many = (v) => forces.filter((x) => x === v).length > 1;
+  return forces.map((x) => {
+    if (x === low) return -(age + 1);
+    if (x === top) return NAVAL[age][many(top) ? 1 : 0];
+    return x === next && !many(top) && !many(next) ? NAVAL[age][1] : 0;
+  });
+}
+
+// Note les points navals d'un Âge. Refaire un Âge remplace son résultat et garde les points ajoutés à la main.
+export function applySea(game, age, forces) {
+  const zero = game.players.map(() => 0), old = game.seas[age], before = old ? navalPoints(age, old) : zero, after = navalPoints(age, forces);
+  game.seas[age] = [...forces];
+  game.entries.nav = game.entries.nav.map((v, p) => (v ?? 0) + after[p] - before[p]);
+}
+
+export function cleanSeas(seas, count) {
+  return [0, 1, 2].map((i) => {
+    const s = Array.isArray(seas) ? seas[i] : null;
+    return Array.isArray(s) && s.length === count && s.every((x) => Number.isInteger(x) && x >= 0 && x <= 99) ? [...s] : null;
+  });
 }
 
 // Vérifie ce qui est lu dans une sauvegarde.

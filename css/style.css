@@ -232,6 +232,13 @@ option,optgroup{background:#1E1E21;color:#F2F2F4}
 .dip .chips{margin:8px 0 12px}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}.options .duo .switch{padding:8px 14px;gap:10px;min-height:76px}.duo .switch b{font-size:17px}.duo .switch small{font-size:14px;line-height:18px}
 
+/* Conflit naval */
+.fleets{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.symbol.fleet{display:grid;grid-template-columns:minmax(0,1fr) 48px 44px 48px 56px;gap:8px;align-items:center;margin:0;padding:0}
+.who-sea{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.fleet b{width:auto}.gain{text-align:right;font-size:19px;font-weight:600;color:var(--dim)}.gain.up{color:#8FD3B0}.gain.down{color:#F0A3A3}
+.sea>.stack{flex-direction:row}.sea>.stack button{flex:1}
+
 /* Placement autour de la table */
 .seating{--seat:94px}
 .board{position:relative;height:clamp(300px,calc(100dvh - 430px),400px);margin:12px 0}

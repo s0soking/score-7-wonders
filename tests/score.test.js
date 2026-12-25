@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { bestScience, results, leaderboard, activeCategories } from '../js/score.js';
 import { newGame, exportText, parseImport, mergeGames, cleanGame, unsaved, shouldRemind } from '../js/store.js';
 import { canTeam, isRecord, podium, WONDERS, drawWonders, tokenPoints } from '../js/score.js';
-import { applyWar, conflictPairs, guideSteps, pairKey, turns } from '../js/guide.js';
+import { applySea, applyWar, navalPoints, conflictPairs, guideSteps, pairKey, turns } from '../js/guide.js';
 import { seatPosition, sit, tapSeat } from '../js/seats.js';
 import { INFO } from '../js/rules.js';
 import { CATEGORIES } from '../js/score.js';
@@ -290,4 +290,29 @@ test('places : sens horaire, assise à la suite, échange et déplacement', () =
   assert.deepEqual(tapSeat(tapSeat(s, 0), 2), { seats: ['b', 'c', 'a'], sel: null });
   assert.deepEqual(tapSeat(tapSeat(s, 1), 1), { seats: ['a', 'c', 'b'], sel: null });
   assert.deepEqual(tapSeat({ seats: ['a', null], sel: 0 }, 1), { seats: [null, 'a'], sel: null });
+});
+
+test('conflits navals : classement et toutes les égalités du livret', () => {
+  assert.deepEqual([0, 1, 2].map((a) => navalPoints(a, [5, 2, 3, 0])), [[3, 0, 1, -1], [5, 0, 3, -2], [7, 0, 5, -3]]);
+  assert.deepEqual(navalPoints(0, [4, 2, 1]), [3, 1, -1]);
+  assert.deepEqual(navalPoints(2, [5, 5, 3, 1]), [5, 5, 0, -3], '1ers à égalité : jeton du 2e');
+  assert.deepEqual(navalPoints(1, [5, 3, 3, 1]), [5, 0, 0, -2], '2es à égalité : rien');
+  assert.deepEqual(navalPoints(1, [5, 3, 1, 1]), [5, 3, -2, -2], 'derniers à égalité');
+  assert.deepEqual(navalPoints(0, [5, 1, 1]), [3, -1, -1]);
+  assert.deepEqual(navalPoints(0, [5, 5, 1]), [1, 1, -1]);
+  assert.deepEqual(navalPoints(2, [2, 2, 2]), [0, 0, 0]);
+});
+
+test('conflits navals : points notés, Âge refait, ajouts à la main conservés', () => {
+  const g = game(3);
+  applySea(g, 0, [2, 1, 0]);
+  applySea(g, 1, [2, 3, 1]);
+  assert.deepEqual(g.entries.nav, [6, 6, -3]);
+  g.entries.nav[2] = 0;
+  applySea(g, 0, [0, 1, 2]);
+  assert.deepEqual(g.entries.nav, [2, 6, 4]);
+  assert.deepEqual(parseImport(exportText([g])), [g]);
+  assert.deepEqual(cleanGame({ ...g, seas: [[1, 2], [1, 'x', 2], [0, 0, 3]] }).seas, [null, null, [0, 0, 3]]);
+  const old = game(3); delete old.seas;
+  assert.deepEqual(cleanGame(old).seas, [null, null, null]);
 });

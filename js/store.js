@@ -1,7 +1,7 @@
 // Sauvegarde sur l'iPad. Les parties vont dans localStorage, la photo de fond dans IndexedDB.
 import { CATEGORIES, EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, tokenPoints, results } from './score.js';
 
-import { cleanWars } from './guide.js';
+import { cleanSeas, cleanWars } from './guide.js';
 
 const KEY = 'score7w';
 const FORMAT = 1;
@@ -19,7 +19,7 @@ export function newGame(players, extensions, teams = false) {
     // Détail des jetons militaires, ou null si le total est tapé au pavé. Le score reste dans entries.mil.
     tokens: players.map(() => null),
     // Guide : étape en cours, et conflits militaires réglés pour chaque Âge.
-    step: '', wars: [null, null, null]
+    step: '', wars: [null, null, null], seas: [null, null, null]
   };
 }
 
@@ -110,7 +110,7 @@ export function cleanGame(g) {
     extensions: Object.keys(EXTENSIONS).filter((e) => g.extensions.includes(e)),
     teams: g.teams === true && (players.length === 4 || players.length === 6),
     players, entries, tokens,
-    step: typeof g.step === 'string' ? g.step.slice(0, 12) : '', wars: cleanWars(g.wars, players.length)
+    step: typeof g.step === 'string' ? g.step.slice(0, 12) : '', wars: cleanWars(g.wars, players.length), seas: cleanSeas(g.seas, players.length)
   };
 }
 

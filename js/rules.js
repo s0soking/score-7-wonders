@@ -55,7 +55,7 @@ export const INFO = {
   },
   nav: {
     what: 'Le classement des forces navales de tous les joueurs, à la fin de chaque Âge.',
-    how: ['1er : +3, +5, +7 selon l’Âge.', '2e : +1, +3, +5 selon l’Âge.', 'Dernier : −1, −2, −3 selon l’Âge.', 'À égalité pour la 1re place, chacun prend le jeton du 2e et le suivant ne prend rien. À égalité pour la 2e, personne ne prend ce jeton.'],
+    how: ['1er : +3, +5, +7 selon l’Âge.', '2e : +1, +3, +5 selon l’Âge.', 'Dernier : −1, −2, −3 selon l’Âge.', 'À égalité pour la 1re place, chacun prend le jeton du 2e et le suivant ne prend rien. À égalité pour la 2e, personne ne prend ce jeton.', 'À égalité pour la dernière place, chacun prend une défaite. Si tout le monde est à égalité, personne ne prend de jeton.', 'En équipes, chacun est classé seul.'],
     example: '1er à l’Âge I, dernier à l’Âge III : 3 − 3 = 0 point.'
   },
   isl: {

@@ -1,7 +1,7 @@
 import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, TOKEN_VALUES, WONDERS, activeCategories, canTeam, drawWonders, isRecord, podium, tokenPoints, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
 import { newGame, load, save, storage, SIDES, exportText, parseImport, mergeGames, unsaved, shouldRemind, loadPhoto, savePhoto } from './store.js';
 import { openSeats } from './seats.js';
-import { guideSteps, conflictPairs, pairKey, applyWar } from './guide.js';
+import { guideSteps, conflictPairs, pairKey, applyWar, applySea, navalPoints } from './guide.js';
 import { INFO, RULES, BOOKLETS } from './rules.js';
 import { watchUpdates, updateReady, applyUpdate, checkUpdate } from './update.js';
 import { showPodium } from './podium.js';
@@ -255,14 +255,14 @@ function guideAt(g) {
 
 // Une barre dans l'en-tête, à la place du titre : elle ne prend pas de place à la feuille.
 function guideBar(g) {
-  const { steps, i, step } = guideAt(g), war = /^mil/.test(step.key) ? +step.key[3] - 1 : -1;
+  const { steps, i, step } = guideAt(g), sea = /^nav/.test(step.key), war = sea || /^mil/.test(step.key) ? +step.key[3] - 1 : -1;
   const move = (d) => { g.step = steps[i + d].key; touch(g); render(); };
-  const settled = war >= 0 && g.wars[war];
+  const settled = war >= 0 && (sea ? g.seas : g.wars)[war];
   return h('div', { class: 'guide', role: 'group', 'aria-label': 'Guide de partie' },
     iconButton('back', 'Étape précédente', () => move(-1), { disabled: i === 0 }),
     h('button', { type: 'button', class: 'now', 'data-k': 'g-now', 'aria-label': `${step.title}, ${step.text}. Détails`, onclick: () => showStep(g) },
       h('b', null, step.title), h('small', null, settled ? step.text + ' : réglés' : step.text)),
-    war >= 0 && h('button', { type: 'button', class: settled ? 'ghost' : 'solid', 'data-k': 'g-war', onclick: () => askWar(g, war, move) }, settled ? 'Revoir' : 'Régler'),
+    war >= 0 && h('button', { type: 'button', class: settled ? 'ghost' : 'solid', 'data-k': 'g-war', onclick: () => (sea ? askSea : askWar)(g, war, move) }, settled ? 'Revoir' : 'Régler'),
     i < steps.length - 1 && h('button', { type: 'button', class: war >= 0 && !settled ? 'ghost' : 'solid', 'data-k': 'g-next', onclick: () => move(1) }, war >= 0 && !settled ? 'Passer' : 'Suite'));
 }
 
@@ -312,6 +312,36 @@ function askWar(g, age, move) {
     { label: 'Annuler' }
   ]);
   d.classList.add('wide');
+}
+
+// Force navale de chacun : l'app classe les joueurs et note les points.
+function askSea(g, age, move) {
+  // Les forces augmentent d'un Âge à l'autre : on repart de celles du précédent.
+  const forces = [...(g.seas[age] || g.seas.slice(0, age).reverse().find(Boolean) || g.players.map(() => 0))];
+  const list = h('div', { class: 'fleets' });
+  const rows = g.players.map((pl, p) => {
+    const force = h('b', null), gain = h('span', { class: 'gain', role: 'status' });
+    const bump = (d) => { forces[p] = Math.max(0, Math.min(99, forces[p] + d)); draw(); };
+    list.append(h('div', { class: 'symbol fleet' }, h('span', { class: 'who-sea' }, pl.name),
+      h('button', { type: 'button', 'data-k': 'sea-' + p, 'aria-label': 'Baisser la force navale de ' + pl.name, onclick: () => bump(-1) }, '−'), force,
+      h('button', { type: 'button', 'data-k': 'sea+' + p, 'aria-label': 'Augmenter la force navale de ' + pl.name, onclick: () => bump(1) }, '+'), gain));
+    return { force, gain };
+  });
+  const draw = () => {
+    const pts = navalPoints(age, forces);
+    rows.forEach((r, p) => { r.force.textContent = forces[p]; r.gain.textContent = pts[p] ? fmt(pts[p]).replace(/^(?=\d)/, '+') : '0'; r.gain.className = 'gain' + (pts[p] > 0 ? ' up' : pts[p] < 0 ? ' down' : ''); });
+  };
+  draw();
+  const d = openDialog(`Conflit naval de l’Âge ${['I', 'II', 'III'][age]} : quelle force ?`, h('div', null,
+    h('p', null, 'Compte les symboles navals de chacun : cartes, chantier naval, îles et Merveille.'), list), [
+    { label: 'Noter les points', kind: 'solid', act: () => {
+      applySea(g, age, forces);
+      Object.assign(ui, { cat: 'nav', fresh: true, minus: false });
+      move(1);
+    } },
+    { label: 'Annuler' }
+  ]);
+  d.classList.add('wide', 'sea');
 }
 
 // Jetons militaires : on compte, l'app additionne.
