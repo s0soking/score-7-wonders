@@ -106,8 +106,10 @@ a.ghost{display:flex;align-items:center;color:var(--ink);text-decoration:none}
 .corner,.label,.total-label{display:flex;align-items:center;padding-left:16px}
 .corner{height:var(--head);font-size:15px;font-weight:500;color:var(--dim)}
 .who{display:block;width:100%;height:var(--head);background:none;padding:0 4px;overflow:hidden}
-.who small{display:flex;align-items:center;justify-content:center;gap:4px}.who small svg{width:13px;height:13px;flex-shrink:0}
-.who b,.who small span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who b{display:flex;align-items:center;justify-content:center;gap:5px}
+.face{display:flex;flex-shrink:0}.face.jour{color:#F0C75E}.face.nuit{color:#AFC0F5}
+.who .face svg{width:18px;height:18px}
+.who b>span:first-child,.who small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .who b{font-size:18px;font-weight:600}
 .who small{font-size:14px;font-weight:400;color:var(--dim)}
 .many .who small{font-size:13px}
@@ -200,6 +202,7 @@ option,optgroup{background:#1E1E21;color:#F2F2F4}
 dialog.wide{width:min(620px,calc(100vw - 48px))}
 .options section+section{border-top:1px solid #45454D;margin-top:14px}
 .options h3{margin:14px 0 6px}.options .stack.row{margin-top:8px}.options .stack button{min-height:46px;font-size:16px}.options .switch{min-height:70px}
+dialog .chip:disabled{opacity:.6}
 dialog.wide{padding:20px 24px}dialog.wide>.stack{margin-top:14px}
 .options .chips+p{margin-top:10px}
 .line{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:17px;min-height:44px;margin-bottom:12px}

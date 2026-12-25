@@ -16,8 +16,8 @@ export function newGame(players, extensions) {
   };
 }
 
-// digits : police des grands chiffres. lastExport : date du dernier fichier de sauvegarde.
-const empty = () => ({ format: FORMAT, games: [], glass: false, digits: 'marcellus', lastExport: '' });
+// lockExt : extensions figées une fois la partie lancée. digits : police des grands chiffres. lastExport : date du dernier fichier de sauvegarde.
+const empty = () => ({ format: FORMAT, games: [], glass: false, digits: 'marcellus', lastExport: '', lockExt: true });
 export const SIDES = { '': 'Face', jour: 'Jour', nuit: 'Nuit' };
 
 // `ok` passe à false si le navigateur refuse d'enregistrer : l'app l'affiche au lieu de perdre les scores en silence.
@@ -29,7 +29,7 @@ export function load() {
     text = localStorage.getItem(KEY);
     if (!text) return empty();
     const data = JSON.parse(text);
-    return { ...empty(), games: data.games.map(cleanGame), glass: data.glass === true,
+    return { ...empty(), games: data.games.map(cleanGame), glass: data.glass === true, lockExt: data.lockExt !== false,
       digits: data.digits === 'commissioner' ? 'commissioner' : 'marcellus', lastExport: isDate(data.lastExport) ? data.lastExport : '' };
   } catch (e) {
     // Des données illisibles sont mises de côté, jamais écrasées.
@@ -41,7 +41,7 @@ export function load() {
 
 export function save(data) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ format: FORMAT, games: data.games, glass: data.glass, digits: data.digits, lastExport: data.lastExport }));
+    localStorage.setItem(KEY, JSON.stringify({ format: FORMAT, games: data.games, glass: data.glass, digits: data.digits, lastExport: data.lastExport, lockExt: data.lockExt }));
     storage.ok = true;
   } catch {
     storage.ok = false;

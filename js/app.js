@@ -29,7 +29,7 @@ const ICONS = {
   nuit: 'M13.500 9.700A6 6 0 1 1 6.300 2.500a5 5 0 0 0 7.200 7.200z'
 };
 const iconButton = (name, label, onclick, extra) => h('button', { type: 'button', class: 'ghost iconic', 'data-k': 'i-' + name, 'aria-label': label, title: label, onclick, ...extra }, icon(ICONS[name], 24, 1.8));
-const sideIcon = (side) => side && icon(ICONS[side], 16, 1.5);
+const sideIcon = (side) => side && h('span', { class: 'face ' + side }, icon(ICONS[side], 16, 1.7));
 
 const HINTS = {
   coin: '3 pièces valent 1 point. Les pièces départagent aussi les égalités.',
@@ -180,7 +180,7 @@ function sheetScreen() {
             h('th', { scope: 'col' }, h('div', { class: 'corner' }, 'Catégorie')),
             g.players.map((pl, p) => h('th', { scope: 'col' },
               h('button', { type: 'button', class: 'who', 'aria-label': `${pl.name}, ${pl.wonder}${pl.side ? ', face ' + SIDES[pl.side] : ''}, modifier`, onclick: () => editPlayer(g, p) },
-                h('b', null, pl.name), h('small', null, h('span', null, pl.wonder), sideIcon(pl.side))))))),
+                h('b', null, h('span', null, pl.name), sideIcon(pl.side)), h('small', null, pl.wonder)))))),
           h('tbody', null, cats.map((c) => h('tr', { class: 'c-' + c.id },
             h('th', { scope: 'row' }, h('button', { type: 'button', class: 'label', 'data-k': 'l-' + c.id, 'aria-label': label(c) + ', explications', onclick: () => showInfo(g, c) },
               h('span', null, label(c)), icon(ICONS.info, 24, 1.8))),
@@ -508,11 +508,22 @@ function openSettings() {
   };
   const saved = h('p', null, late());
 
+  // Extensions de la partie ouverte : figées tant que le verrou est activé.
+  const extChips = g && choice(Object.entries(EXTENSIONS).map(([id, e]) => [id, e.name]), (id) => g.extensions.includes(id), (id) => { g.extensions = toggled(g.extensions, id); touch(g); render(); });
+  const extNote = g && h('p');
+  const lock = h('button', { type: 'button', class: 'switch', role: 'switch', onclick: () => { data.lockExt = !data.lockExt; persist(); showLock(); } },
+    h('span', null, h('b', null, 'Verrouiller les extensions'), h('small', null, 'Elles se choisissent avant le début de la partie')), h('span', { class: 'track' }));
+  const showLock = () => {
+    lock.setAttribute('aria-checked', String(data.lockExt));
+    if (!g) return;
+    for (const b of extChips.children) b.disabled = data.lockExt;
+    extNote.textContent = data.lockExt ? 'Pour corriger un oubli, désactive le verrou.' : 'Retirer une extension masque ses lignes sans effacer les scores.';
+  };
+  showLock();
+
   const d = openDialog('Options', h('div', { class: 'options' },
-    g && h('section', null, h('h3', null, 'Cette partie'),
-      choice(Object.entries(EXTENSIONS).map(([id, e]) => [id, e.name]), (id) => g.extensions.includes(id), (id) => { g.extensions = toggled(g.extensions, id); touch(g); render(); }),
-      h('p', null, 'Retirer une extension masque ses lignes sans effacer les scores.'),
-      h('div', { class: 'stack row' },
+    h('section', null, h('h3', null, g ? 'Cette partie' : 'Parties'), extChips, extNote, lock,
+      g && h('div', { class: 'stack row' },
         h('button', { type: 'button', class: 'ghost', onclick: () => { d.close(); go('home'); } }, 'Accueil'),
         h('button', { type: 'button', class: 'ghost', onclick: () => { d.close(); go('rules'); } }, 'Règles du jeu'))),
     h('section', null, h('h3', null, 'Apparence'),
