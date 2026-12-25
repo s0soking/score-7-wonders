@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bestScience, results, leaderboard, activeCategories } from '../js/score.js';
 import { newGame, exportText, parseImport, mergeGames, cleanGame, unsaved, shouldRemind } from '../js/store.js';
+import { WONDERS, drawWonders, shuffle, tokenPoints } from '../js/score.js';
 import { INFO } from '../js/rules.js';
 import { CATEGORIES } from '../js/score.js';
 
@@ -148,4 +149,39 @@ test('rappel d’export : 3 parties, ou une partie qui attend depuis 2 semaines'
 
 test('chaque catégorie a son explication', () => {
   for (const c of CATEGORIES) assert.ok(INFO[c.id].what && INFO[c.id].how.length, c.id);
+});
+
+test('tirage : Merveilles différentes, limitées aux extensions activées, avec une face', () => {
+  const sets = [[], ['leaders'], ['armada'], ['leaders', 'cities', 'armada', 'edifice']];
+  for (const ext of sets) {
+    const seen = new Set(), sides = new Set();
+    for (let k = 0; k < 400; k++) {
+      const d = drawWonders(7, ext);
+      assert.equal(new Set(d.map((x) => x.wonder)).size, 7);
+      d.forEach((x) => { seen.add(x.wonder); sides.add(x.side); });
+    }
+    const allowed = WONDERS.filter((w) => !w.ext || ext.includes(w.ext)).map((w) => w.name);
+    assert.deepEqual([...seen].sort(), allowed.sort());
+    assert.deepEqual([...sides].sort(), ['jour', 'nuit']);
+  }
+  assert.ok(!drawWonders(7, [], ['Rhodes']).some((d) => d.wonder === 'Rhodes'));
+});
+
+test('tirage des places : équitable, personne ne disparaît', () => {
+  const first = { a: 0, b: 0, c: 0 };
+  for (let k = 0; k < 6000; k++) { const s = shuffle(['a', 'b', 'c']); assert.equal(new Set(s).size, 3); first[s[0]]++; }
+  for (const n of Object.values(first)) assert.ok(n > 1800 && n < 2200, JSON.stringify(first));
+});
+
+test('jetons militaires : somme, export, et anciennes parties sans détail', () => {
+  assert.equal(tokenPoints([0, 2, 1, 2]), 9);
+  assert.equal(tokenPoints([0, 0, 0, 6]), -6);
+  const g = game(3);
+  g.tokens = [[0, 2, 1, 2], null, null]; g.entries.mil[0] = 9;
+  assert.deepEqual(parseImport(exportText([g])), [g]);
+  g.entries.mil[0] = 12;
+  assert.equal(cleanGame(g).tokens[0], null);
+  delete g.tokens;
+  assert.deepEqual(cleanGame(g).tokens, [null, null, null]);
+  assert.equal(cleanGame(g).entries.mil[0], 12);
 });

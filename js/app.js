@@ -1,12 +1,10 @@
-import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, activeCategories, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
+import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, TOKEN_VALUES, WONDERS, activeCategories, drawWonders, shuffle, tokenPoints, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
 import { newGame, load, save, storage, SIDES, exportText, parseImport, mergeGames, unsaved, shouldRemind, loadPhoto, savePhoto } from './store.js';
 import { INFO, RULES, BOOKLETS } from './rules.js';
 import { watchUpdates, updateReady, applyUpdate, checkUpdate } from './update.js';
 import { h, icon, openDialog } from './dom.js';
 
-const WONDERS = ['Alexandrie', 'Babylone', 'Éphèse', 'Gizeh', 'Halicarnasse', 'Olympie', 'Rhodes'];
-const MORE_WONDERS = ['Abou Simbel', 'Byzance', 'Carthage', 'Pétra', 'Rome', 'Syracuse', 'Ur'];
-const VERSION = '1.1.1';
+const VERSION = '1.2';
 const OTHER = 'Autre merveille';
 
 const SYMBOLS = [
@@ -16,7 +14,10 @@ const SYMBOLS = [
   ['Au choix', 'M16 4l3.500 8.500L28 16l-8.500 3.500L16 28l-3.500-8.500L4 16l8.500-3.500z']
 ];
 
+const TOKENS = ['Âge I', 'Âge II', 'Âge III', 'Défaites'];
+
 const ICONS = {
+  dice: 'M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM8 8v.010M16 8v.010M12 12v.010M8 16v.010M16 16v.010',
   home: 'M3 10.500L12 3l9 7.500V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   gear: 'M12.220 2h-.440a2 2 0 0 0-2 2v.180a2 2 0 0 1-1 1.730l-.430.250a2 2 0 0 1-2 0l-.150-.080a2 2 0 0 0-2.730.730l-.220.380a2 2 0 0 0 .730 2.730l.150.100a2 2 0 0 1 1 1.720v.510a2 2 0 0 1-1 1.740l-.150.090a2 2 0 0 0-.730 2.730l.220.380a2 2 0 0 0 2.730.730l.150-.080a2 2 0 0 1 2 0l.430.250a2 2 0 0 1 1 1.730V20a2 2 0 0 0 2 2h.440a2 2 0 0 0 2-2v-.180a2 2 0 0 1 1-1.730l.430-.250a2 2 0 0 1 2 0l.150.080a2 2 0 0 0 2.730-.730l.220-.390a2 2 0 0 0-.730-2.730l-.150-.080a2 2 0 0 1-1-1.740v-.500a2 2 0 0 1 1-1.740l.150-.090a2 2 0 0 0 .730-2.730l-.220-.380a2 2 0 0 0-2.730-.730l-.150.080a2 2 0 0 1-2 0l-.430-.250a2 2 0 0 1-1-1.730V4a2 2 0 0 0-2-2zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6',
   update: 'M12 3v12M7 10.500l5 5 5-5M4 20h16',
@@ -197,10 +198,12 @@ function sheetScreen() {
             r.totals.map((t, p) => h('td', null,
               h('div', { class: 'total' + (r.started && r.ranks[p] === 1 ? ' first' : '') },
                 h('span', null, fmt(t)), h('small', null, r.started ? (r.ranks[p] === 1 ? '1er' : r.ranks[p] + 'e') : '–')))))))),
-      h('div', { class: 'entry panel' },
+      h('div', { class: 'entry panel' + (cat.id === 'mil' ? ' military' : '') },
         h('div', { class: 'title' }, h('div', null, h('h2', null, label(cat)), h('div', { class: 'dim' }, g.players[ui.p].name)),
-          iconButton('info', 'Comment compter cette catégorie', () => showInfo(g, cat), { class: 'help' })),
-        cat.id === 'sci' ? scienceTool(g) : padTool(g, cat),
+          iconButton('info', 'Comment compter cette catégorie', () => showInfo(g, cat), { class: 'help' }),
+          cat.id === 'mil' && h('div', { class: 'modes', role: 'group', 'aria-label': 'Façon de saisir' }, [['Jetons', false], ['Pavé', true]].map(([t, pad]) =>
+            h('button', { type: 'button', class: 'chip', 'data-k': 'm-' + t, 'aria-pressed': String(data.milPad === pad), onclick: () => { data.milPad = pad; Object.assign(ui, { fresh: true, minus: false }); persist(); render(); } }, t)))),
+        cat.id === 'mil' && !data.milPad ? tokenTool(g) : cat.id === 'sci' ? scienceTool(g) : padTool(g, cat),
         h('div', { class: 'points split' }, h('span', { class: 'dim' }, 'Points marqués'), h('b', null, fmt(r.detail[ui.p][cat.id]))),
         h('button', { type: 'button', class: 'next', 'data-k': 'next', onclick: () => pick(nextCat.id, nextP) },
           'Suivant : ' + (last ? label(nextCat) : g.players[nextP].name))))
@@ -230,6 +233,35 @@ function scienceTool(g) {
       h('p', null, placed ? `Symbole au choix placé au mieux : ${placed}.` : 'Ajoute un symbole au choix, l’app le place là où il rapporte le plus.')));
 }
 
+// Jetons militaires : on compte, l'app additionne.
+function tokenTool(g) {
+  const typed = g.entries.mil[ui.p] !== null && !g.tokens[ui.p];
+  const s = g.tokens[ui.p] || [0, 0, 0, 0];
+  const bump = (i, d) => {
+    const next = [...s];
+    next[i] = Math.max(0, Math.min(MAX_SYMBOLS, next[i] + d));
+    // « − » sur un compteur vide ne doit pas effacer un total déjà tapé.
+    if (typed && next[i] === s[i]) return;
+    g.tokens[ui.p] = next;
+    g.entries.mil[ui.p] = tokenPoints(next);
+    touch(g); render();
+  };
+  const won = tokenPoints([s[0], s[1], s[2], 0]);
+  return h('div', { class: 'tool' },
+    h('div', { class: 'symbols' }, TOKENS.map((label, i) => {
+      const value = fmt(TOKEN_VALUES[i]).replace(/^(?=\d)/, '+'), name = i < 3 ? `une victoire ${label}` : 'une défaite';
+      return h('div', { class: 'symbol' },
+        h('span', { class: 'token' + (i < 3 ? '' : ' lost'), 'aria-hidden': 'true' }, value), h('span', null, label),
+        h('button', { type: 'button', 'data-k': 'dec' + i, 'aria-label': 'Retirer ' + name, onclick: () => bump(i, -1) }, '−'),
+        h('b', null, String(s[i])),
+        h('button', { type: 'button', 'data-k': 'inc' + i, 'aria-label': 'Ajouter ' + name, onclick: () => bump(i, 1) }, '+'));
+    })),
+    h('div', { class: 'math' },
+      h('div', { class: 'split' }, h('span', null, 'Victoires'), h('b', null, fmt(won))),
+      h('div', { class: 'split' }, h('span', null, 'Défaites'), h('b', null, fmt(-s[3] || 0))),
+      typed && h('p', null, `Total tapé au pavé : ${fmt(g.entries.mil[ui.p])}.`, h('span', null, ' Ajouter un jeton le remplacera.'))));
+}
+
 function press(g, cat, k) {
   const row = g.entries[cat], cur = row[ui.p];
   let next = cur;
@@ -251,6 +283,7 @@ function press(g, cat, k) {
     ui.fresh = false;
   }
   row[ui.p] = next;
+  if (cat === 'mil') g.tokens[ui.p] = null;
   touch(g); render();
 }
 
@@ -299,8 +332,8 @@ function wonderSelect(value, onpick, attrs) {
   const opt = (w) => h('option', { value: w }, w);
   return h('select', { ...attrs, value: undefined, onchange: (e) => onpick(e.target.value) },
     !value && h('option', { value: '' }, 'Merveille'),
-    WONDERS.map(opt), h('optgroup', { label: 'Extensions' }, MORE_WONDERS.map(opt)), opt(OTHER),
-    value && ![...WONDERS, ...MORE_WONDERS, OTHER].includes(value) && opt(value));
+    WONDERS.filter((w) => !w.ext).map((w) => opt(w.name)), h('optgroup', { label: 'Extensions' }, WONDERS.filter((w) => w.ext).map((w) => opt(w.name))), opt(OTHER),
+    value && value !== OTHER && !WONDERS.some((w) => w.name === value) && opt(value));
 }
 
 function editPlayer(g, p) {
@@ -348,6 +381,28 @@ function setupProblem() {
   return no ? `Choisis la Merveille de ${tidy(no.name)}.` : '';
 }
 
+// Tirage pour toute la table, d'un seul coup.
+function drawAll() {
+  const s = ui.setup;
+  if (data.drawSeats) s.players = shuffle(s.players);
+  drawWonders(s.players.length, s.extensions).forEach((d, i) => Object.assign(s.players[i], d));
+  s.drawn = true;
+  render();
+  app.querySelector('.players').classList.add('reveal');
+}
+
+function toggleExtension(id) {
+  const s = ui.setup;
+  s.extensions = toggled(s.extensions, id);
+  // Après un tirage, une Merveille dont l'extension vient d'être retirée est retirée au sort.
+  if (s.drawn && !s.extensions.includes(id)) {
+    for (const p of s.players) {
+      if (WONDERS.find((w) => w.name === p.wonder)?.ext === id) Object.assign(p, drawWonders(1, s.extensions, s.players.map((q) => q.wonder))[0]);
+    }
+  }
+  render();
+}
+
 function setupScreen() {
   const { players, extensions } = ui.setup;
   const known = leaderboard(finished()).map((r) => r.name);
@@ -361,8 +416,11 @@ function setupScreen() {
       h('button', { type: 'button', class: 'ghost', onclick: () => go('board') }, 'Palmarès')),
     h('div', { class: 'cols' },
       h('div', { class: 'players panel scroll' },
-        h('h2', null, 'Joueurs autour de la table'),
-        h('p', { class: 'dim' }, 'Garde l’ordre des places : l’app saura qui est voisin de qui pour les cartes violettes.'),
+        h('div', { class: 'draw' }, h('h2', null, 'Joueurs autour de la table'),
+          h('button', { type: 'button', class: 'chip', 'data-k': 'seats', 'aria-pressed': String(data.drawSeats), 'aria-label': 'Tirer aussi l’ordre des places', onclick: () => { data.drawSeats = !data.drawSeats; persist(); render(); } }, 'Places aussi'),
+          h('button', { type: 'button', class: 'ghost', 'data-k': 'draw', onclick: drawAll }, icon(ICONS.dice, 24, 2.2), ui.setup.drawn ? 'Relancer' : 'Tirer au sort')),
+        h('p', { class: 'dim' }, data.drawSeats ? 'Asseyez-vous dans l’ordre de la liste, en tournant vers la gauche.'
+          : 'Garde l’ordre des places : l’app saura qui est voisin de qui pour les cartes violettes.'),
         h('datalist', { id: 'known' }, known.map((n) => h('option', { value: n }))),
         players.map((p, i) => {
           const who = tidy(p.name) || 'joueur ' + (i + 1);
@@ -395,7 +453,7 @@ function setupScreen() {
         h('div', { class: 'exts panel scroll' }, h('h2', null, 'Extensions utilisées'),
           Object.entries(EXTENSIONS).map(([id, e]) => h('button', {
             type: 'button', class: 'switch', role: 'switch', 'data-k': 's-' + id, 'aria-checked': String(extensions.includes(id)),
-            onclick: () => { ui.setup.extensions = toggled(ui.setup.extensions, id); render(); }
+            onclick: () => toggleExtension(id)
           }, h('span', null, h('b', null, e.name), h('small', null, e.adds)), h('span', { class: 'track' })))),
         missing, start))
   ];

@@ -196,6 +196,18 @@ option,optgroup{background:#1E1E21;color:#F2F2F4}
 .games th button{background:none;height:44px;width:100%;text-align:left;font-weight:500;white-space:nowrap}
 .empty{padding:8px 16px 16px;line-height:23px}
 
+/* Tirage au sort et jetons militaires */
+.draw{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:-8px}.draw h2{flex:1;min-width:0}
+.draw .ghost{display:flex;align-items:center;gap:8px;flex-shrink:0}.draw .chip{flex-shrink:0}.draw svg{width:20px;height:20px}
+.title:has(.modes){flex-wrap:wrap}.title:has(.modes)>div:first-child{flex:1}
+.modes{flex-basis:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.symbol .token{flex:none;width:32px;height:32px;border-radius:50%;background:#5A2A2E;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;color:#F2F2F4}
+.token.lost{background:none;border:1px solid var(--dim2)}
+@media (prefers-reduced-motion:no-preference){
+  .reveal select,.reveal .side-pick{animation:reveal .35s ease-out both}
+  @keyframes reveal{from{opacity:0;transform:translateY(6px)}}
+}
+
 /* Fenêtres */
 dialog.wide{width:min(620px,calc(100vw - 48px))}
 .options section+section{border-top:1px solid #45454D;margin-top:14px}
@@ -239,7 +251,9 @@ dialog .switch{background:#323238}
   .keys{grid-area:tool;grid-template-rows:repeat(4,minmax(44px,1fr));grid-auto-rows:auto}
   .math{grid-area:info;border-top:0;padding-top:0;gap:6px;align-self:center}.math p{min-height:0}
   .info{grid-area:info;align-self:center}
-  .readout{height:auto;background:none;padding:0}.readout b{font:600 16px/1.4 Commissioner,sans-serif}
+  .readout{height:auto;background:none;padding:0}:root .entry .readout b{font:600 16px/1.4 Commissioner,sans-serif}
+  /* Peu de hauteur sous « Jetons / Pavé » : on garde l'essentiel, le détail est déjà visible à côté. */
+  .military .math .split,.military .math p span,.military .hint{display:none}
   .hint{min-height:0;margin-top:6px}
   .side,.wins{width:auto}
   .side{gap:16px}

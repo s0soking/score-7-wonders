@@ -7,6 +7,28 @@ export const EXTENSIONS = {
   edifice: { name: 'Edifice', adds: 'Ajoute les dettes des édifices ratés' }
 };
 
+// Merveilles : une Merveille avec `ext` vient de la boîte de cette extension.
+export const WONDERS = [
+  ...['Alexandrie', 'Babylone', 'Éphèse', 'Gizeh', 'Halicarnasse', 'Olympie', 'Rhodes'].map((name) => ({ name })),
+  { name: 'Abou Simbel', ext: 'leaders' }, { name: 'Byzance', ext: 'cities' }, { name: 'Carthage', ext: 'edifice' },
+  { name: 'Pétra', ext: 'cities' }, { name: 'Rome', ext: 'leaders' }, { name: 'Syracuse', ext: 'armada' }, { name: 'Ur', ext: 'edifice' }
+];
+
+export function shuffle(list, random = Math.random) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// Tire `count` Merveilles différentes, avec leur face, parmi celles des extensions activées. `taken` : déjà attribuées.
+export function drawWonders(count, extensions, taken = [], random = Math.random) {
+  const pool = WONDERS.filter((w) => (!w.ext || extensions.includes(w.ext)) && !taken.includes(w.name));
+  return shuffle(pool, random).slice(0, count).map((w) => ({ wonder: w.name, side: random() < 0.5 ? 'jour' : 'nuit' }));
+}
+
 // Une catégorie avec `ext` n'apparaît que si l'une de ces extensions est activée.
 export const CATEGORIES = [
   { id: 'mil', label: 'Conflits militaires' },
@@ -26,6 +48,10 @@ export const CATEGORIES = [
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 7;
 export const MAX_SYMBOLS = 15; // Cities et Armada permettent de dépasser 9 symboles identiques
+
+// Jetons militaires : [victoires Âge I, Âge II, Âge III, défaites].
+export const TOKEN_VALUES = [1, 3, 5, -1];
+export const tokenPoints = (tokens) => tokens.reduce((sum, n, i) => sum + n * TOKEN_VALUES[i], 0);
 
 export function activeCategories(extensions) {
   return CATEGORIES.filter((c) => !c.ext || c.ext.some((e) => extensions.includes(e)));
