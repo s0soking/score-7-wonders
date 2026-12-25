@@ -1,11 +1,11 @@
-import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, TOKEN_VALUES, WONDERS, activeCategories, drawWonders, tokenPoints, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
+import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, TOKEN_VALUES, WONDERS, activeCategories, canTeam, drawWonders, tokenPoints, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
 import { newGame, load, save, storage, SIDES, exportText, parseImport, mergeGames, unsaved, shouldRemind, loadPhoto, savePhoto } from './store.js';
 import { INFO, RULES, BOOKLETS } from './rules.js';
 import { watchUpdates, updateReady, applyUpdate, checkUpdate } from './update.js';
 import { revealCards } from './reveal.js';
 import { h, icon, openDialog } from './dom.js';
 
-const VERSION = '1.2';
+const VERSION = '1.3';
 const OTHER = 'Autre merveille';
 
 const SYMBOLS = [
@@ -64,6 +64,7 @@ const day = (iso) => {
   return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
 };
 const extNames = (g) => g.extensions.map((e) => EXTENSIONS[e].name).join(', ') || 'Jeu de base';
+const pairs = (g) => Array.from({ length: g.players.length / 2 }, (_, k) => k);
 const joinNames = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' et ' + a.at(-1));
 
 function persist() {
@@ -96,7 +97,8 @@ function openSetup() {
   const last = data.games.length ? [...data.games].sort((a, b) => b.date.localeCompare(a.date))[0] : null;
   ui.setup = {
     players: last ? last.players.map((p) => ({ name: p.name, wonder: '', side: '' })) : Array.from({ length: MIN_PLAYERS }, () => ({ name: '', wonder: '', side: '' })),
-    extensions: last ? [...last.extensions] : []
+    extensions: last ? [...last.extensions] : [],
+    teams: !!last?.teams
   };
   go('setup');
 }
@@ -151,6 +153,7 @@ function rulesScreen() {
 
 function showInfo(g, cat) {
   const info = INFO[cat.id], notes = Object.entries(info.ext || {}).filter(([e]) => g.extensions.includes(e)).map(([, t]) => t);
+  if (g.teams && info.teams) notes.push(info.teams);
   openDialog(rowLabel(g, cat), h('div', { class: 'explain' }, h('p', null, info.what), h('ul', null, info.how.map((x) => h('li', null, x))),
     info.example && h('p', null, h('b', null, 'Exemple : '), info.example), notes.map((t) => h('p', { class: 'note' }, t))), [{ label: 'Fermer', kind: 'solid' }]);
 }
@@ -175,11 +178,12 @@ function sheetScreen() {
       g.finished
         ? h('button', { type: 'button', class: 'solid', onclick: () => go('board') }, 'Palmarès')
         : h('button', { type: 'button', class: 'solid', onclick: askFinish }, 'Terminer la partie')),
-    h('div', { class: 'cols sheet', style: { '--rows': cats.length } },
+    h('div', { class: 'cols sheet' + (g.teams ? ' teams' : ''), style: { '--rows': cats.length } },
       h('div', { class: 'table' },
         h('table', { class: 'grid panel' + (n > 5 ? ' many' : '') },
-          h('thead', null, h('tr', null,
-            h('th', { scope: 'col' }, h('div', { class: 'corner' }, 'Catégorie')),
+          h('thead', null,
+            g.teams && h('tr', { class: 'bands' }, h('td'), pairs(g).map((k) => h('th', { scope: 'colgroup', colspan: 2, class: 'team' + k }, 'Équipe ' + (k + 1)))),
+            h('tr', null, h('th', { scope: 'col' }, h('div', { class: 'corner' }, 'Catégorie')),
             g.players.map((pl, p) => h('th', { scope: 'col' },
               h('button', { type: 'button', class: 'who', 'aria-label': `${pl.name}, ${pl.wonder}${pl.side ? ', face ' + SIDES[pl.side] : ''}, modifier`, onclick: () => editPlayer(g, p) },
                 h('b', null, pl.name), h('small', null, h('span', null, pl.wonder), sideIcon(pl.side))))))),
@@ -194,7 +198,12 @@ function sheetScreen() {
                 onclick: () => pick(c.id, p)
               }, fmt(v)));
             })))),
-          h('tfoot', null, h('tr', null,
+          g.teams ? h('tfoot', null,
+            h('tr', { class: 'solo' }, h('th', { scope: 'row' }, h('div', { class: 'total-label' }, 'Score de chacun')), r.totals.map((t) => h('td', null, fmt(t)))),
+            h('tr', null, h('th', { scope: 'row' }, h('div', { class: 'total-label' }, 'Total équipe')),
+              pairs(g).map((k) => h('td', { colspan: 2 }, h('div', { class: 'total' + (r.started && r.ranks[2 * k] === 1 ? ' first' : '') },
+                h('span', null, fmt(r.sums[2 * k])), h('small', null, r.started ? (r.ranks[2 * k] === 1 ? '1re' : r.ranks[2 * k] + 'e') : '–'))))))
+          : h('tfoot', null, h('tr', null,
             h('th', { scope: 'row' }, h('div', { class: 'total-label' }, 'Total')),
             r.totals.map((t, p) => h('td', null,
               h('div', { class: 'total' + (r.started && r.ranks[p] === 1 ? ' first' : '') },
@@ -260,6 +269,7 @@ function tokenTool(g) {
     h('div', { class: 'math' },
       h('div', { class: 'split' }, h('span', null, 'Victoires'), h('b', null, fmt(won))),
       h('div', { class: 'split' }, h('span', null, 'Défaites'), h('b', null, fmt(-s[3] || 0))),
+      g.teams && !typed && h('p', null, 'En équipes, chaque victoire ou défaite donne 2 jetons.'),
       typed && h('p', null, `Total tapé au pavé : ${fmt(g.entries.mil[ui.p])}.`, h('span', null, ' Ajouter un jeton le remplacera.'))));
 }
 
@@ -301,7 +311,12 @@ function padTool(g, cat) {
 }
 
 function verdict(g) {
-  const r = results(g), names = r.winners.map((p) => g.players[p].name), pts = plural(r.totals[r.winners[0]], 'point').replace('-', '−');
+  const r = results(g), names = r.winners.map((p) => g.players[p].name), pts = plural(r.score, 'point').replace('-', '−');
+  if (g.teams) {
+    const teams = pairs(g).filter((k) => r.ranks[2 * k] === 1).map((k) => joinNames(names.splice(0, 2)));
+    if (teams.length > 1) return `Victoire partagée entre les équipes ${teams.join(' / ')}, avec ${pts} et autant de pièces.`;
+    return `L’équipe de ${teams[0]} gagne avec ${pts}${r.tieBroken ? ', grâce à ses pièces' : ''}.`;
+  }
   if (names.length > 1) return `Victoire partagée entre ${joinNames(names)}, avec ${pts} et autant de pièces.`;
   return `${names[0]} gagne avec ${pts}${r.tieBroken ? ', grâce à ses pièces' : ''}.`;
 }
@@ -404,6 +419,7 @@ function toggleExtension(id) {
 }
 
 function setupScreen() {
+  const teamable = canTeam(ui.setup.players.length, ui.setup.extensions), team = !!ui.setup.teams && teamable;
   const { players, extensions } = ui.setup;
   const known = leaderboard(finished()).map((r) => r.name);
   const start = h('button', { type: 'button', class: 'go', 'data-k': 'go', onclick: startGame }, `Commencer à ${players.length} joueurs`);
@@ -429,7 +445,7 @@ function setupScreen() {
             p.wonder = w; render();
           }, { 'aria-label': 'Merveille de ' + who, 'data-k': 'w' + i });
           select.value = p.wonder;
-          return h('div', { class: 'player' },
+          return [team && i % 2 === 0 && h('div', { class: 'team-head team' + i / 2 }, 'Équipe ' + (i / 2 + 1)), h('div', { class: 'player' },
             h('input', {
               type: 'text', value: p.name, placeholder: 'Nom du joueur', 'aria-label': 'Nom du joueur ' + (i + 1), 'data-k': 'n' + i,
               maxlength: 24, list: 'known', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', autocapitalize: 'words', enterkeyhint: 'done',
@@ -441,7 +457,7 @@ function setupScreen() {
             h('button', { type: 'button', class: 'square side-pick' + (p.side ? ' set' : ''), 'data-k': 'side' + i, 'aria-label': `Face de la Merveille de ${who} : ${p.side ? SIDES[p.side] : 'non notée'}`,
               onclick: () => { p.side = { '': 'jour', jour: 'nuit', nuit: '' }[p.side]; render(); } }, sideIcon(p.side), SIDES[p.side]),
             h('button', { type: 'button', class: 'square', 'data-k': 'up' + i, disabled: i === 0, 'aria-label': 'Monter ' + who, onclick: () => swapUp(i) }, icon('M4 13l6-6 6 6', 20)),
-            h('button', { type: 'button', class: 'square', 'data-k': 'rm' + i, disabled: players.length <= MIN_PLAYERS, 'aria-label': 'Retirer ' + who, onclick: () => { players.splice(i, 1); render(); } }, icon('M5 5l10 10M15 5L5 15', 20)));
+            h('button', { type: 'button', class: 'square', 'data-k': 'rm' + i, disabled: players.length <= MIN_PLAYERS, 'aria-label': 'Retirer ' + who, onclick: () => { players.splice(i, 1); render(); } }, icon('M5 5l10 10M15 5L5 15', 20)))];
         }),
         players.length < MAX_PLAYERS && h('button', { type: 'button', class: 'add', 'data-k': 'add', onclick: () => {
           players.push({ name: '', wonder: '', side: '' }); render();
@@ -452,7 +468,9 @@ function setupScreen() {
           Object.entries(EXTENSIONS).map(([id, e]) => h('button', {
             type: 'button', class: 'switch', role: 'switch', 'data-k': 's-' + id, 'aria-checked': String(extensions.includes(id)),
             onclick: () => toggleExtension(id)
-          }, h('span', null, h('b', null, e.name), h('small', null, e.adds)), h('span', { class: 'track' })))),
+          }, h('span', null, h('b', null, e.name), h('small', null, e.adds)), h('span', { class: 'track' }))),
+          h('button', { type: 'button', class: 'switch team-switch', role: 'switch', 'data-k': 's-teams', 'aria-checked': String(team), disabled: !teamable, onclick: () => { ui.setup.teams = !team; render(); } },
+            h('span', null, h('b', null, 'Jouer en équipes'), h('small', null, teamable ? 'Équipes de 2, dans l’ordre de la liste' : 'À 4 ou 6 joueurs, avec Cities ou Armada')), h('span', { class: 'track' }))),
         missing, start))
   ];
   check();
@@ -462,7 +480,8 @@ function setupScreen() {
 function startGame() {
   if (setupProblem()) return;
   const begin = () => {
-    const g = newGame(ui.setup.players.map((p) => ({ name: knownName(tidy(p.name)), wonder: p.wonder, side: p.side })), ui.setup.extensions);
+    const g = newGame(ui.setup.players.map((p) => ({ name: knownName(tidy(p.name)), wonder: p.wonder, side: p.side })), ui.setup.extensions,
+      !!ui.setup.teams && canTeam(ui.setup.players.length, ui.setup.extensions));
     data.games.push(g);
     persist();
     // Demande à l'iPad de ne pas effacer les données quand il manque de place.
@@ -504,8 +523,8 @@ function boardScreen() {
             const r = results(g), w = r.winners.map((p) => g.players[p]);
             return h('tr', { onclick: () => openGame(g) },
               h('th', { scope: 'row' }, h('button', { type: 'button', 'aria-label': 'Ouvrir la partie du ' + day(g.date) }, day(g.date))),
-              h('td', null, w.length > 1 ? joinNames(w.map((x) => x.name)) : `${w[0].name}, ${w[0].wonder}`),
-              h('td', { class: 'num' }, fmt(r.totals[r.winners[0]])),
+              h('td', null, g.teams && w.length === 2 ? 'Équipe ' + joinNames(w.map((x) => x.name)) : w.length > 1 ? joinNames(w.map((x) => x.name)) : `${w[0].name}, ${w[0].wonder}`),
+              h('td', { class: 'num' }, fmt(r.score)),
               h('td', null, extNames(g)));
           })))
           : h('p', { class: 'dim empty' }, 'Aucune partie terminée pour l’instant.')))

@@ -4,13 +4,14 @@ import { CATEGORIES, EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, tokenPoi
 const KEY = 'score7w';
 const FORMAT = 1;
 
-export function newGame(players, extensions) {
+export function newGame(players, extensions, teams = false) {
   return {
     id: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
     date: new Date().toISOString(),
     updated: new Date().toISOString(),
     finished: false,
     extensions: [...extensions],
+    teams,
     players: players.map(({ name, wonder, side }) => ({ name, wonder, side: side || '' })),
     entries: Object.fromEntries(CATEGORIES.map((c) => [c.id, players.map(() => null)])),
     // Détail des jetons militaires, ou null si le total est tapé au pavé. Le score reste dans entries.mil.
@@ -61,7 +62,7 @@ export function exportText(games) {
     exported: new Date().toISOString(),
     games: games.map((g) => {
       const r = results(g);
-      return { ...g, playerCount: g.players.length, result: { detail: r.detail, totals: r.totals, ranks: r.ranks } };
+      return { ...g, playerCount: g.players.length, result: { detail: r.detail, totals: r.totals, ...(g.teams && { teamTotals: r.sums }), ranks: r.ranks } };
     })
   }, null, 1);
 }
@@ -103,6 +104,7 @@ export function cleanGame(g) {
     updated: isDate(g.updated) ? new Date(g.updated).toISOString() : new Date(g.date).toISOString(),
     finished: g.finished === true,
     extensions: Object.keys(EXTENSIONS).filter((e) => g.extensions.includes(e)),
+    teams: g.teams === true && (players.length === 4 || players.length === 6),
     players, entries, tokens
   };
 }

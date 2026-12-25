@@ -5,7 +5,8 @@ export const INFO = {
   mil: {
     what: 'Tes victoires et tes défaites contre tes deux voisins, à la fin de chaque Âge.',
     how: ['Victoire : +1 à l’Âge I, +3 à l’Âge II, +5 à l’Âge III.', 'Défaite : −1, quel que soit l’Âge.', 'Force égale : aucun jeton.', 'Additionne tous tes jetons. Le total peut être négatif.'],
-    example: 'Deux victoires à l’Âge II et une défaite : 3 + 3 − 1 = 5 points.'
+    example: 'Deux victoires à l’Âge II et une défaite : 3 + 3 − 1 = 5 points.',
+    teams: 'En équipes : pas de conflit avec ton équipier, et 2 jetons au lieu d’un contre ton autre voisin.'
   },
   coin: {
     what: 'Les pièces qui te restent à la fin de la partie.',
@@ -95,8 +96,8 @@ export const RULES = [
   { title: 'Edifice', body: [
     ['Un édifice est posé pour chaque Âge, avec des pions Participation.', 'Une fois par Âge, quand tu construis une étape de Merveille, tu peux payer en plus pour prendre un pion.', 'Dernier pion pris : l’édifice est construit et chaque participant reçoit la récompense.', 'S’il reste un pion à la fin de l’Âge, ceux qui n’ont pas participé subissent la pénalité. Qui ne peut pas la payer en entier prend une dette (−2, −3 ou −5).']] },
   { title: 'En équipes', body: [
-    'À 4 ou 6 joueurs, avec Cities ou Armada. L’app ne gère pas encore ce mode.',
-    ['Équipes de 2, assis côte à côte. On peut se parler et se montrer ses cartes, pas s’échanger de cartes ni se prêter de pièces.', 'Pas de conflit avec ton équipier. Contre ton autre voisin, tu prends 2 jetons au lieu d’un.', 'On additionne les scores des deux équipiers. À égalité, l’équipe qui a le plus de pièces gagne.']] }
+    'À 4 ou 6 joueurs, avec Cities ou Armada. Active « Jouer en équipes » dans Nouvelle partie.',
+    ['Équipes de 2, assis côte à côte. On peut se parler et se montrer ses cartes, pas s’échanger de cartes ni se prêter de pièces.', 'Pas de conflit militaire avec ton équipier. Contre ton autre voisin, tu prends 2 jetons au lieu d’un.', 'Les conflits navals restent individuels.', 'Une carte qui fait perdre des pièces touche aussi ton équipier.', 'On additionne les scores des deux équipiers. À égalité, l’équipe qui a le plus de pièces gagne.']] }
 ];
 
 const CDN = 'https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/';

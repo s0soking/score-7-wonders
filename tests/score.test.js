@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bestScience, results, leaderboard, activeCategories } from '../js/score.js';
 import { newGame, exportText, parseImport, mergeGames, cleanGame, unsaved, shouldRemind } from '../js/store.js';
-import { WONDERS, drawWonders, tokenPoints } from '../js/score.js';
+import { canTeam, WONDERS, drawWonders, tokenPoints } from '../js/score.js';
 import { INFO } from '../js/rules.js';
 import { CATEGORIES } from '../js/score.js';
 
@@ -188,4 +188,29 @@ test('jetons militaires : somme, export, et anciennes parties sans détail', () 
   delete g.tokens;
   assert.deepEqual(cleanGame(g).tokens, [null, null, null]);
   assert.equal(cleanGame(g).entries.mil[0], 12);
+});
+
+test('équipes : addition par paire, égalités et rangs', () => {
+  const team = (won, coin) => { const g = game(won.length, { won, coin }, ['cities']); g.teams = true; return g; };
+  let r = results(team([30, 20, 49, 2], [0, 0, 0, 0]));
+  assert.deepEqual([r.totals, r.sums, r.ranks, r.winners, r.score], [[30, 20, 49, 2], [50, 50, 51, 51], [2, 2, 1, 1], [2, 3], 51]);
+  r = results(team([10, 10, 5, 15], [1, 1, 2, 2]));
+  assert.deepEqual([r.ranks, r.tieBroken], [[2, 2, 1, 1], true]);
+  r = results(team([10, 10, 5, 15], [2, 1, 1, 2]));
+  assert.deepEqual([r.ranks, r.tieBroken], [[1, 1, 1, 1], false]);
+  // Les pièces se convertissent joueur par joueur : 2 + 2 pièces ne font pas 1 point.
+  assert.deepEqual(results(team([0, 0, 0, 0], [2, 2, 0, 0])).sums, [0, 0, 0, 0]);
+  assert.deepEqual(results(team([1, 1, 2, 2, 3, 3], [0, 0, 0, 0, 0, 0])).ranks, [3, 3, 2, 2, 1, 1]);
+  assert.deepEqual(results(team([3, 3, 2, 4, 1, 1], [0, 0, 0, 0, 0, 0])).ranks, [1, 1, 1, 1, 3, 3]);
+  const board = leaderboard([team([30, 20, 49, 2], [0, 0, 0, 0])]);
+  assert.deepEqual(board.map((x) => [x.wins, x.average]), [[1, 49], [1, 2], [0, 30], [0, 20]]);
+});
+
+test('équipes : conditions, export et anciennes parties', () => {
+  assert.ok(canTeam(4, ['cities']) && canTeam(6, ['armada']));
+  assert.ok(!canTeam(4, ['leaders']) && !canTeam(5, ['cities']) && !canTeam(3, ['armada']));
+  const g = game(4, {}, ['cities']); g.teams = true;
+  assert.deepEqual(parseImport(exportText([g])), [g]);
+  delete g.teams; assert.equal(cleanGame(g).teams, false);
+  const five = game(5); five.teams = true; assert.equal(cleanGame(five).teams, false);
 });

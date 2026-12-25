@@ -83,20 +83,28 @@ export function cellPoints(game, cat, p) {
   return raw;
 }
 
+// Mode équipes (livrets Cities et Armada) : à 4 ou 6, par paires de voisins dans l'ordre de la liste.
+export const canTeam = (count, extensions) => (count === 4 || count === 6) && (extensions.includes('cities') || extensions.includes('armada'));
+
 // Détail, totaux et classement. À égalité de points, le plus de pièces l'emporte ;
-// à égalité de pièces aussi, le rang est partagé.
+// à égalité de pièces aussi, le rang est partagé. En équipes, `sums` additionne les deux équipiers
+// et décide du classement ; `totals` reste le score de chacun.
 export function results(game) {
   const cats = activeCategories(game.extensions).map((c) => c.id);
   const coins = game.players.map((_, p) => game.entries.coin[p] || 0);
   const detail = game.players.map((_, p) =>
     Object.fromEntries(cats.map((c) => [c, cellPoints(game, c, p)])));
   const totals = detail.map((d) => cats.reduce((sum, c) => sum + (d[c] || 0), 0));
-  const ranks = totals.map((t, p) =>
-    1 + totals.filter((u, q) => u > t || (u === t && coins[q] > coins[p])).length);
+  const size = game.teams ? 2 : 1;
+  const pool = (a) => a.map((_, p) => a.slice(p - (p % size), p - (p % size) + size).reduce((x, y) => x + y, 0));
+  const sums = pool(totals), purse = pool(coins);
+  const ranks = sums.map((t, p) =>
+    1 + sums.filter((u, q) => u > t || (u === t && purse[q] > purse[p])).length / size);
   const winners = ranks.flatMap((r, p) => (r === 1 ? [p] : []));
   const empty = detail.reduce((n, d) => n + cats.filter((c) => d[c] === null).length, 0);
-  const tieBroken = winners.length === 1 && totals.filter((t) => t === totals[winners[0]]).length > 1;
-  return { detail, totals, ranks, winners, empty, started: empty < cats.length * totals.length, tieBroken };
+  const score = sums[winners[0]];
+  const tieBroken = winners.length === size && sums.filter((t) => t === score).length > size;
+  return { detail, totals, sums, score, ranks, winners, empty, started: empty < cats.length * totals.length, tieBroken };
 }
 
 export const nameKey = (name) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('fr');

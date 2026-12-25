@@ -218,6 +218,18 @@ option,optgroup{background:#1E1E21;color:#F2F2F4}
 @media (max-height:800px) and (min-width:900px){.wcard{width:180px;height:232px}.stage{gap:26px}}
 @media (max-width:899px){.deal{max-width:660px}.wcard{width:190px;height:240px}}
 
+/* Mode équipes */
+.teams{--head:92px;--foot:119px;--who:64px;--sum:78px;--solo:41px}
+.teams .corner,.teams .who{height:var(--who)}.teams .total,.teams .total-label{height:var(--sum)}
+.bands td,.bands th{height:calc(var(--head) - var(--who));border-bottom:0}.grid .bands th{width:auto;text-align:center;font-size:14px;font-weight:600}
+.team0{background:#2C4163}.team1{background:#5E4524}.team2{background:#4A3560}
+.teams tr:not(.bands)>:nth-child(even),.teams .bands>*+*,.teams tfoot tr:last-child>td{border-left:3px solid var(--bg)}
+.solo td{height:var(--solo);text-align:center;font-size:18px;font-weight:600;color:var(--dim2)}
+.teams .solo .total-label{height:var(--solo);font-size:16px;font-weight:500;color:var(--dim)}
+.team-head{border-radius:6px;padding:5px 14px;font-size:15px;font-weight:600;flex-shrink:0;margin-top:2px}
+.team-switch{margin-top:6px}.team-switch:disabled{opacity:.6}
+@media (max-height:800px),(max-aspect-ratio:4/5){.teams{--head:80px;--foot:103px;--who:54px;--sum:66px;--solo:37px}}
+
 /* Fenêtres */
 dialog.wide{width:min(620px,calc(100vw - 48px))}
 .options section+section{border-top:1px solid #45454D;margin-top:14px}
@@ -255,6 +267,7 @@ dialog .switch{background:#323238}
   .cols{flex-direction:column;gap:16px}
   .table{flex:none}
   .sheet{--row:clamp(34px,calc((var(--room) - 322px)/var(--rows) - 1px),56px)}
+  .teams{--row:clamp(28px,calc((var(--room) - 322px)/var(--rows) - 1px),56px)}
   .entry{width:auto;flex:1;min-height:0;column-gap:28px;grid-template:"title tool" auto "info tool" minmax(0,1fr) "points tool" auto "next tool" auto/minmax(0,320fr) minmax(0,384fr)}
   .tool{display:contents}
   .symbols{grid-area:tool;justify-content:space-between;gap:6px}
