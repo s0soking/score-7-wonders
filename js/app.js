@@ -1,14 +1,15 @@
 import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, TOKEN_VALUES, WONDERS, activeCategories, canTeam, drawWonders, isRecord, podium, tokenPoints, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
 import { newGame, load, save, storage, SIDES, exportText, parseImport, mergeGames, unsaved, shouldRemind, loadPhoto, savePhoto } from './store.js';
+import { sourceList } from './sources.js';
 import { openSeats } from './seats.js';
-import { guideSteps, conflictPairs, pairKey, applyWar, applySea, navalPoints } from './guide.js';
+import { guideSteps, conflictPairs, pairKey, applyWar, applySea, navalPoints, seaForce } from './guide.js';
 import { INFO, RULES, BOOKLETS } from './rules.js';
 import { watchUpdates, updateReady, applyUpdate, checkUpdate } from './update.js';
 import { showPodium } from './podium.js';
 import { revealCards } from './reveal.js';
 import { h, icon, openDialog } from './dom.js';
 
-const VERSION = '1.6';
+const VERSION = '1.7';
 const OTHER = 'Autre merveille';
 
 const SYMBOLS = [
@@ -158,8 +159,9 @@ function rulesScreen() {
 function showInfo(g, cat) {
   const info = INFO[cat.id], notes = Object.entries(info.ext || {}).filter(([e]) => g.extensions.includes(e)).map(([, t]) => t);
   if (g.teams && info.teams) notes.push(info.teams);
-  openDialog(rowLabel(g, cat), h('div', { class: 'explain' }, h('p', null, info.what), h('ul', null, info.how.map((x) => h('li', null, x))),
-    info.example && h('p', null, h('b', null, 'Exemple : '), info.example), notes.map((t) => h('p', { class: 'note' }, t))), [{ label: 'Fermer', kind: 'solid' }]);
+  const d = openDialog(rowLabel(g, cat), h('div', { class: 'explain' }, h('p', null, info.what), h('ul', null, info.how.map((x) => h('li', null, x))),
+    info.example && h('p', null, h('b', null, 'Exemple : '), info.example), notes.map((t) => h('p', { class: 'note' }, t)), sourceList(cat.id, g.extensions)), [{ label: 'Fermer', kind: 'solid' }]);
+  d.classList.add('wide', 'info-cat');
 }
 
 // ---------- Feuille de score ----------
@@ -331,7 +333,10 @@ function askWar(g, age, move) {
 // Force navale de chacun : l'app classe les joueurs et note les points.
 function askSea(g, age, move) {
   // Les forces augmentent d'un Âge à l'autre : on repart de celles du précédent.
-  const forces = [...(g.seas[age] || g.seas.slice(0, age).reverse().find(Boolean) || g.players.map(() => 0))];
+  const saved = g.seas[age], base = saved || g.seas.slice(0, age).reverse().find(Boolean) || g.players.map(() => 0);
+  const forces = base.map(seaForce), out = g.players.map((_, p) => !!saved && saved[p] < 0);
+  // Un effet d'Armada permet de rester à l'écart : la force est gardée, mais ignorée.
+  const played = () => forces.map((x, p) => (out[p] ? -x - 1 : x));
   const list = h('div', { class: 'fleets' });
   const rows = g.players.map((pl, p) => {
     const force = h('b', null), gain = h('span', { class: 'gain', role: 'status' });
@@ -342,14 +347,18 @@ function askSea(g, age, move) {
     return { force, gain };
   });
   const draw = () => {
-    const pts = navalPoints(age, forces);
-    rows.forEach((r, p) => { r.force.textContent = forces[p]; r.gain.textContent = pts[p] ? fmt(pts[p]).replace(/^(?=\d)/, '+') : '0'; r.gain.className = 'gain' + (pts[p] > 0 ? ' up' : pts[p] < 0 ? ' down' : ''); });
+    const pts = navalPoints(age, played());
+    rows.forEach((r, p) => { r.force.textContent = forces[p]; r.gain.textContent = pts[p] ? fmt(pts[p]).replace(/^(?=\d)/, '+') : out[p] ? '–' : '0'; r.gain.className = 'gain' + (pts[p] > 0 ? ' up' : pts[p] < 0 ? ' down' : ''); });
   };
   draw();
   const d = openDialog(`Conflit naval de l’Âge ${['I', 'II', 'III'][age]} : quelle force ?`, h('div', null,
-    h('p', null, 'Compte les symboles navals de chacun : cartes, chantier naval, îles et Merveille.'), list), [
+    h('p', null, 'Compte les symboles navals de chacun : cartes, chantier naval, îles et Merveille.'), list,
+    h('div', { class: 'dip' }, h('p', null, 'Une carte permet de ne pas participer :'), h('div', { class: 'chips' }, g.players.map((pl, p) => {
+      const b = h('button', { type: 'button', class: 'chip', 'data-k': 'sea-out' + p, 'aria-pressed': String(out[p]), onclick: () => { out[p] = !out[p]; b.setAttribute('aria-pressed', String(out[p])); draw(); } }, pl.name);
+      return b;
+    })))), [
     { label: 'Noter les points', kind: 'solid', act: () => {
-      applySea(g, age, forces);
+      applySea(g, age, played());
       Object.assign(ui, { cat: 'nav', fresh: true, minus: false });
       move(1);
     } },

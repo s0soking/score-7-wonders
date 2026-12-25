@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bestScience, results, leaderboard, activeCategories } from '../js/score.js';
+import { EXTENSIONS, bestScience, results, leaderboard, activeCategories } from '../js/score.js';
 import { newGame, exportText, parseImport, mergeGames, cleanGame, unsaved, shouldRemind } from '../js/store.js';
 import { canTeam, isRecord, podium, WONDERS, drawWonders, tokenPoints } from '../js/score.js';
-import { applySea, applyWar, navalPoints, warTokens, conflictPairs, guideSteps, pairKey, turns } from '../js/guide.js';
+import { applySea, applyWar, navalPoints, seaForce, warTokens, conflictPairs, guideSteps, pairKey, turns } from '../js/guide.js';
+import { PICTOS } from '../js/pictos.js';
+import { CARDS, sourcesOf } from '../js/sources.js';
 import { seatPosition, sit, tapSeat } from '../js/seats.js';
 import { INFO } from '../js/rules.js';
 import { CATEGORIES } from '../js/score.js';
@@ -331,4 +333,28 @@ test('abordages : un jeton de plus, même en équipes et malgré Diplomatie', ()
   assert.deepEqual(cleanGame(g).wars[2].boards, []);
   delete g.wars[2].boards;
   assert.deepEqual(cleanGame(g).wars[2].boards, []);
+});
+
+test('sources : chaque catégorie en a, avec des dessins connus, selon les extensions', () => {
+  const all = Object.keys(EXTENSIONS);
+  for (const c of CATEGORIES) {
+    const list = sourcesOf(c.id, all);
+    assert.ok(list.length, c.id);
+    for (const e of c.ext || []) assert.ok(sourcesOf(c.id, [e]).length, c.id + ' ' + e);
+    for (const [art] of list) typeof art[0] === 'string' ? assert.ok(PICTOS[art[0]], art[0]) : art.forEach(([k]) => assert.ok(CARDS[k], k));
+  }
+  assert.equal(sourcesOf('gui', []).length, 4);
+  assert.ok(!sourcesOf('mil', []).some(([, t]) => /abordage/i.test(t)));
+});
+
+test('conflits navals : un joueur peut rester à l’écart', () => {
+  assert.deepEqual(navalPoints(0, [-6, 3, 2, 1]), [0, 3, 1, -1]);
+  assert.deepEqual(navalPoints(1, [4, 2, -1]), [5, -2, 0]);
+  assert.deepEqual(navalPoints(1, [4, -3, -1]), [0, 0, 0]);
+  assert.deepEqual(navalPoints(1, [-1, -1, -1]), [0, 0, 0]);
+  assert.deepEqual([-1, -6, 4].map(seaForce), [0, 5, 4]);
+  const g = game(3);
+  applySea(g, 0, [-3, 2, 1]);
+  assert.deepEqual(g.entries.nav, [0, 3, -1]);
+  assert.deepEqual(parseImport(exportText([g])), [g]);
 });

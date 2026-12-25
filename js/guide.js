@@ -76,11 +76,16 @@ export function applyWar(game, age, { picks, dip, boards = [] }) {
 }
 
 // Points navals d'un Âge, d'après la force de chacun. Chacun joue pour soi, même en équipes.
-export function navalPoints(age, forces) {
+// Un nombre négatif (−force − 1) marque un joueur qui ne participe pas : il est ignoré du classement.
+export const seaForce = (x) => (x < 0 ? -x - 1 : x);
+export function navalPoints(age, all) {
+  const forces = all.filter((x) => x >= 0);
+  if (!forces.length) return all.map(() => 0);
   const top = Math.max(...forces), low = Math.min(...forces);
-  if (top === low) return forces.map(() => 0);
+  if (top === low) return all.map(() => 0);
   const next = Math.max(...forces.filter((x) => x < top)), many = (v) => forces.filter((x) => x === v).length > 1;
-  return forces.map((x) => {
+  return all.map((x) => {
+    if (x < 0) return 0;
     if (x === low) return -(age + 1);
     if (x === top) return NAVAL[age][many(top) ? 1 : 0];
     return x === next && !many(top) && !many(next) ? NAVAL[age][1] : 0;
@@ -97,7 +102,7 @@ export function applySea(game, age, forces) {
 export function cleanSeas(seas, count) {
   return [0, 1, 2].map((i) => {
     const s = Array.isArray(seas) ? seas[i] : null;
-    return Array.isArray(s) && s.length === count && s.every((x) => Number.isInteger(x) && x >= 0 && x <= 99) ? [...s] : null;
+    return Array.isArray(s) && s.length === count && s.every((x) => Number.isInteger(x) && x >= -100 && x <= 99) ? [...s] : null;
   });
 }
 
