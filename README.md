@@ -34,7 +34,8 @@ Le numéro affiché dans Options est `VERSION`, dans `js/app.js`.
 - `js/app.js` : écrans
 - `js/guide.js` : étapes du guide et conflits entre voisins
 - `js/seats.js` : placement des joueurs autour de la table
-- `js/sources.js`, `js/pictos.js` : origine des points et pictogrammes originaux
+- `js/sources.js`, `js/effects.js` : origine des points et effets des cartes
+- `js/art.js` : illustrations originales
 - `js/podium.js` : écran de fin de partie
 - `js/reveal.js` : animation du tirage au sort
 - `js/rules.js` : règles et explications affichées

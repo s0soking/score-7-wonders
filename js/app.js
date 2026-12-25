@@ -1,5 +1,6 @@
 import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, TOKEN_VALUES, WONDERS, activeCategories, canTeam, drawWonders, isRecord, podium, tokenPoints, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
 import { newGame, load, save, storage, SIDES, exportText, parseImport, mergeGames, unsaved, shouldRemind, loadPhoto, savePhoto } from './store.js';
+import { effectsPage } from './effects.js';
 import { sourceList } from './sources.js';
 import { openSeats } from './seats.js';
 import { guideSteps, conflictPairs, pairKey, applyWar, applySea, navalPoints, seaForce } from './guide.js';
@@ -57,7 +58,7 @@ function rowLabel(g, c) {
 }
 
 const data = load();
-const ui = { screen: '', gameId: null, cat: 'mil', p: 0, fresh: true, minus: false, setup: null, rule: 0 };
+const ui = { screen: '', gameId: null, cat: 'mil', p: 0, fresh: true, minus: false, setup: null, rule: 0, fx: { group: 'bleue', all: false } };
 
 const running = () => data.games.find((g) => !g.finished);
 const finished = () => data.games.filter((g) => g.finished).sort((a, b) => b.date.localeCompare(a.date));
@@ -142,7 +143,7 @@ function homeScreen() {
 const prose = (body) => body.map((b) => (Array.isArray(b) ? h('ul', null, b.map((x) => h('li', null, x))) : h('p', null, b)));
 
 function rulesScreen() {
-  const live = running(), pages = [...RULES.map((r) => r.title), 'Livrets officiels'], i = ui.rule;
+  const live = running(), pages = [...RULES.map((r) => r.title), 'Effets des cartes', 'Livrets officiels'], i = ui.rule, every = Object.keys(EXTENSIONS);
   return [
     h('div', { class: 'bar' }, homeButton(), h('h1', null, 'Règles du jeu'), updateButton(),
       live && h('button', { type: 'button', class: 'solid', onclick: () => openSheet(live, true) }, 'Retour à la partie')),
@@ -150,7 +151,7 @@ function rulesScreen() {
       h('nav', { class: 'toc panel scroll', 'aria-label': 'Chapitres' }, pages.map((t, k) =>
         h('button', { type: 'button', 'data-k': 'r' + k, 'aria-current': k === i ? 'true' : null, onclick: () => { ui.rule = k; render(); app.querySelector('.prose').scrollTop = 0; } }, t))),
       h('article', { class: 'prose panel scroll' }, h('h2', null, pages[i]),
-        i < RULES.length ? prose(RULES[i].body) : [
+        i < RULES.length ? prose(RULES[i].body) : i === RULES.length ? effectsPage(ui.fx, live ? live.extensions : every, every, (c) => { Object.assign(ui.fx, c); render(); }) : [
           h('p', null, 'Ce résumé est écrit pour l’app. En cas de doute, le livret de ta boîte fait foi. Ces liens demandent du réseau.'),
           h('div', { class: 'links' }, BOOKLETS.map(([t, url]) => h('a', { class: 'ghost', href: url, target: '_blank', rel: 'noopener noreferrer' }, t)))]))
   ];

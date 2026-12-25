@@ -4,7 +4,8 @@ import { EXTENSIONS, bestScience, results, leaderboard, activeCategories } from 
 import { newGame, exportText, parseImport, mergeGames, cleanGame, unsaved, shouldRemind } from '../js/store.js';
 import { canTeam, isRecord, podium, WONDERS, drawWonders, tokenPoints } from '../js/score.js';
 import { applySea, applyWar, navalPoints, seaForce, warTokens, conflictPairs, guideSteps, pairKey, turns } from '../js/guide.js';
-import { PICTOS } from '../js/pictos.js';
+import { ART } from '../js/art.js';
+import { GROUPS, effectsOf } from '../js/effects.js';
 import { CARDS, sourcesOf } from '../js/sources.js';
 import { seatPosition, sit, tapSeat } from '../js/seats.js';
 import { INFO } from '../js/rules.js';
@@ -341,7 +342,7 @@ test('sources : chaque catégorie en a, avec des dessins connus, selon les exten
     const list = sourcesOf(c.id, all);
     assert.ok(list.length, c.id);
     for (const e of c.ext || []) assert.ok(sourcesOf(c.id, [e]).length, c.id + ' ' + e);
-    for (const [art] of list) typeof art[0] === 'string' ? assert.ok(PICTOS[art[0]], art[0]) : art.forEach(([k]) => assert.ok(CARDS[k], k));
+    for (const [art] of list) typeof art[0] === 'string' ? assert.ok(ART[art[0]], art[0]) : art.forEach(([k]) => assert.ok(CARDS[k], k));
   }
   assert.equal(sourcesOf('gui', []).length, 4);
   assert.ok(!sourcesOf('mil', []).some(([, t]) => /abordage/i.test(t)));
@@ -357,4 +358,16 @@ test('conflits navals : un joueur peut rester à l’écart', () => {
   applySea(g, 0, [-3, 2, 1]);
   assert.deepEqual(g.entries.nav, [0, 3, -1]);
   assert.deepEqual(parseImport(exportText([g])), [g]);
+});
+
+test('effets : fiches complètes, dessins connus, filtrées par extension', () => {
+  for (const g of GROUPS) {
+    assert.ok(effectsOf(g, g.ext ? [g.ext] : []).length, g.id);
+    for (const [arts, title, body, look, when, ext] of g.list) {
+      assert.ok(title && body && look && when, title);
+      assert.ok(!ext || EXTENSIONS[ext], title);
+      for (const a of arts) assert.ok(ART[a.split(':')[0]], a);
+    }
+  }
+  assert.equal(effectsOf(GROUPS.find((g) => g.id === 'violette'), []).length, 5);
 });
