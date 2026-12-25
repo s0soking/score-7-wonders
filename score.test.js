@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { bestScience, results, leaderboard, activeCategories } from '../js/score.js';
+import { newGame, exportText, parseImport, mergeGames } from '../js/store.js';
+
+const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+function game(n, entries = {}, extensions = []) {
+  const g = newGame(names.slice(0, n).map((name) => ({ name, wonder: 'Rhodes' })), extensions);
+  Object.assign(g.entries, entries);
+  g.finished = true;
+  return g;
+}
+
+test('science : exemples calculés à la main', () => {
+  const cases = [
+    [[0, 0, 0, 0], 0], [[1, 0, 0, 0], 1], [[1, 1, 1, 0], 10], [[2, 1, 1, 0], 13],
+    [[3, 0, 0, 0], 9], [[2, 2, 2, 0], 26], [[3, 2, 1, 0], 21], [[4, 4, 4, 0], 76],
+    [[1, 2, 1, 1], 18],  // 1 + 9 + 1 + 7, l'exemple de la maquette
+    [[1, 1, 0, 1], 10],  // compléter le trio vaut mieux que doubler
+    [[4, 1, 0, 1], 26],  // 25 + 1 : ici, empiler vaut mieux (trio = 16+1+1+7 = 25)
+    [[3, 1, 0, 1], 18],  // 9 + 1 + 1 + 7 : ici, le trio vaut mieux (empiler = 17)
+    [[0, 0, 0, 3], 10], [[0, 0, 0, 2], 4], [[2, 2, 0, 2], 26], [[0, 0, 0, 4], 16]
+  ];
+  for (const [s, points] of cases) assert.equal(bestScience(s).points, points, s.join());
+});
+
+test('science : le placement est toujours le meilleur (comparé à un calcul différent)', () => {
+  // Contrôle indépendant : on place les symboles un par un, dans tous les ordres possibles.
+  const plain = (n) => n[0] ** 2 + n[1] ** 2 + n[2] ** 2 + 7 * Math.min(...n);
+  const brute = (n, w) => (w ? Math.max(...[0, 1, 2].map((i) => brute(n.map((x, k) => x + (k === i)), w - 1))) : plain(n));
+  for (let a = 0; a <= 5; a++) for (let b = 0; b <= 5; b++) for (let c = 0; c <= 5; c++) for (let w = 0; w <= 4; w++) {
+    const r = bestScience([a, b, c, w]);
+    assert.equal(r.points, brute([a, b, c], w), [a, b, c, w].join());
+    assert.equal(r.points, r.squares + 7 * r.sets);
+    assert.equal(r.add[0] + r.add[1] + r.add[2], w);
+  }
+});
+
+test('la feuille de la maquette donne les mêmes totaux et rangs', () => {
+  const g = game(5, {
+    mil: [9, 3, 18, -2, 5], coin: [11, 8, 4, 14, 9], won: [7, 10, 7, 10, 12], blue: [12, 21, 8, 14, 17],
+    yel: [4, 0, 5, 6, 3], gui: [7, 8, 0, 9, null], lead: [6, 5, 4, 7, null], blk: [5, 8, 6, 3, null],
+    debt: [-1, 0, -2, 0, null], nav: [3, 1, 7, -2, null], isl: [4, 2, 0, 6, null],
+    sci: [[1, 2, 1, 1], [0, 1, 0, 0], [1, 0, 0, 0], [2, 1, 1, 0], null]
+  }, ['leaders', 'cities']);
+  const r = results(g);
+  assert.deepEqual(r.totals, [70, 58, 48, 64, 40]);
+  assert.deepEqual(r.ranks, [1, 3, 4, 2, 5]);
+  assert.equal(r.empty, 5);
+  g.extensions = ['armada'];
+  assert.equal(results(g).totals[0], 70 - 6 - 5 + 1 + 3 + 4, 'Armada ajoute navals et îles, sans Leaders ni Cities');
+});
+
+test('trésor : 3 pièces = 1 point, arrondi en dessous', () => {
+  const r = results(game(4, { coin: [2, 3, 8, 9] }));
+  assert.deepEqual(r.totals, [0, 1, 2, 3]);
+});
+
+test('un total peut être négatif', () => {
+  const r = results(game(3, { mil: [-6, 0, 1], debt: [-5, 0, 0] }, ['cities']));
+  assert.deepEqual(r.totals, [-11, 0, 1]);
+  assert.deepEqual(r.ranks, [3, 2, 1]);
+});
+
+test('Edifice : la ligne dettes et pions peut être positive', () => {
+  const g = game(3, { debt: [4, -10, 0] }, ['edifice']);
+  assert.deepEqual(results(g).totals, [4, -10, 0]);
+  assert.deepEqual(parseImport(exportText([g])), [g]);
+});
+
+test('science : plus de 9 symboles identiques', () => {
+  assert.equal(bestScience([10, 0, 0, 0]).points, 100);
+});
+
+test('égalité : le plus de pièces l’emporte, même sans point de plus', () => {
+  const r = results(game(3, { coin: [3, 5, 0], blue: [10, 10, 2] }));
+  assert.deepEqual(r.totals, [11, 11, 2]);
+  assert.deepEqual(r.ranks, [2, 1, 3]);
+  assert.equal(r.tieBroken, true);
+});
+
+test('égalité parfaite : victoire partagée, le suivant est 3e', () => {
+  const g = game(4, { coin: [4, 4, 9, 0], blue: [20, 20, 5, 1] });
+  const r = results(g);
+  assert.deepEqual(r.ranks, [1, 1, 3, 4]);
+  assert.deepEqual(r.winners, [0, 1]);
+  assert.equal(r.tieBroken, false);
+  assert.deepEqual(leaderboard([g]).filter((x) => x.wins).map((x) => x.name), ['A', 'B']);
+});
+
+test('les lignes dépendent des extensions', () => {
+  const ids = (e) => activeCategories(e).map((c) => c.id).slice(7).join();
+  assert.equal(ids([]), '');
+  assert.equal(ids(['leaders']), 'lead');
+  assert.equal(ids(['cities']), 'blk,debt');
+  assert.equal(ids(['edifice']), 'debt');
+  assert.equal(ids(['leaders', 'cities', 'armada', 'edifice']), 'lead,blk,debt,nav,isl');
+});
+
+test('palmarès : victoires, pourcentage, moyenne, record ; même joueur malgré la casse et les espaces', () => {
+  const g1 = game(3, { blue: [10, 20, 30] }), g2 = game(3, { blue: [41, 20, 30] });
+  g2.players[0].name = 'a ';
+  const rows = leaderboard([g1, g2]);
+  assert.equal(rows.length, 3);
+  const a = rows.find((x) => x.name.trim().toLowerCase() === 'a');
+  assert.deepEqual([a.games, a.wins, a.rate, a.average, a.best], [2, 1, 50, 26, 41]);
+});
+
+test('export puis import : rien ne se perd, pas de doublon', () => {
+  const g = game(3, { sci: [[1, 2, 3, 1], null, [0, 0, 0, 0]], mil: [-3, 0, null] }, ['armada']);
+  const back = parseImport(exportText([g]));
+  assert.deepEqual(back, [g]);
+  assert.equal(mergeGames([], back).added, 1);
+  assert.deepEqual(mergeGames([g], back), { games: [g], added: 0, updated: 0, skipped: 0 });
+});
+
+test('import : les fichiers abîmés sont refusés', () => {
+  assert.throws(() => parseImport('bonjour'));
+  assert.throws(() => parseImport('{"games":[]}'));
+  assert.throws(() => parseImport('null'));
+  const spoil = (f) => { const d = JSON.parse(exportText([game(3)])); f(d.games[0]); return JSON.stringify(d); };
+  assert.throws(() => parseImport(spoil((g) => { g.entries.mil[0] = '12'; })));
+  assert.throws(() => parseImport(spoil((g) => { g.entries.sci[0] = [1, 2]; })));
+  assert.throws(() => parseImport(spoil((g) => { g.players.pop(); })));
+  assert.throws(() => parseImport(spoil((g) => { delete g.entries.debt; })));
+});

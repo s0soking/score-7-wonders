@@ -1,0 +1,471 @@
+import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, activeCategories, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
+import { newGame, load, save, storage, exportText, parseImport, mergeGames, loadPhoto, savePhoto } from './store.js';
+import { h, icon, openDialog } from './dom.js';
+
+const WONDERS = ['Alexandrie', 'Babylone', 'Éphèse', 'Gizeh', 'Halicarnasse', 'Olympie', 'Rhodes'];
+const MORE_WONDERS = ['Byzance', 'Carthage', 'Pétra', 'Syracuse', 'Ur'];
+const OTHER = 'Autre merveille';
+
+const SYMBOLS = [
+  ['Compas', 'M16 5v4M16 9l-8 18M16 9l8 18M10.5 21h11', 'compas'],
+  ['Engrenage', 'M16 11a5 5 0 1 0 0 10a5 5 0 1 0 0-10M16 4v4M16 24v4M4 16h4M24 16h4M7.500 7.500l3 3M21.500 21.500l3 3M24.500 7.500l-3 3M10.500 21.500l-3 3', 'engrenage'],
+  ['Tablette', 'M7 27V12a9 8 0 0 1 18 0v15zM12 14h8M12 19h8', 'tablette'],
+  ['Au choix', 'M16 4l3.500 8.500L28 16l-8.500 3.500L16 28l-3.500-8.500L4 16l8.500-3.500z']
+];
+
+const HINTS = {
+  coin: '3 pièces valent 1 point. Les pièces départagent aussi les égalités.',
+  debt: 'Les dettes sont comptées en négatif automatiquement.',
+  lead: 'Bonus d’un leader sur les trios, les pièces ou les victoires : compte-le ici.'
+};
+// Précisions qui dépendent des extensions (livrets Armada et Edifice, « End of the game »).
+function hint(g, cat) {
+  if (cat === 'gui' && g.extensions.includes('armada')) return 'Avec Armada, chaque carte violette rapporte 10 points au maximum.';
+  if (cat === 'debt' && g.extensions.includes('edifice')) return 'Dettes et pions Participation ensemble. Compté en négatif, touche ± si le total est positif.';
+  return HINTS[cat] || 'La touche ± passe le score en négatif.';
+}
+const canFlip = (g, cat) => cat !== 'coin' && (cat !== 'debt' || g.extensions.includes('edifice'));
+function rowLabel(g, c) {
+  if (c.id === 'blue' && g.extensions.includes('armada')) return 'Bleues et flotte';
+  if (c.id === 'debt' && g.extensions.includes('edifice')) return 'Dettes et pions';
+  return c.label;
+}
+
+const data = load();
+const ui = { screen: '', gameId: null, cat: 'mil', p: 0, fresh: true, minus: false, setup: null };
+
+const running = () => data.games.find((g) => !g.finished);
+const finished = () => data.games.filter((g) => g.finished).sort((a, b) => b.date.localeCompare(a.date));
+const current = () => data.games.find((g) => g.id === ui.gameId);
+const fmt = (n) => (n === null ? '–' : String(n).replace('-', '−'));
+const plural = (n, word) => n + ' ' + word + (n > 1 ? 's' : '');
+const day = (iso) => {
+  const d = new Date(iso), sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+};
+const extNames = (g) => g.extensions.map((e) => EXTENSIONS[e].name).join(', ') || 'Jeu de base';
+const joinNames = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' et ' + a.at(-1));
+
+function persist() {
+  document.getElementById('warning').hidden = save(data);
+}
+function touch(g) { g.updated = new Date().toISOString(); persist(); }
+
+// ---------- Navigation ----------
+
+const app = document.getElementById('app');
+const screens = { sheet: sheetScreen, setup: setupScreen, board: boardScreen };
+
+function render() {
+  const key = app.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+  const scroll = [...app.querySelectorAll('.scroll')].map((e) => e.scrollTop);
+  app.replaceChildren(...screens[ui.screen]());
+  app.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = scroll[i] || 0; });
+  if (key) app.querySelector(`[data-k="${key}"]`)?.focus({ preventScroll: true });
+}
+function go(screen) {
+  ui.screen = screen;
+  app.replaceChildren();
+  render();
+}
+function openSheet(g) {
+  Object.assign(ui, { gameId: g.id, cat: 'mil', p: 0, fresh: true, minus: false });
+  go('sheet');
+}
+function openSetup() {
+  const last = data.games.length ? [...data.games].sort((a, b) => b.date.localeCompare(a.date))[0] : null;
+  ui.setup = {
+    players: last ? last.players.map((p) => ({ name: p.name, wonder: '' })) : Array.from({ length: MIN_PLAYERS }, () => ({ name: '', wonder: '' })),
+    extensions: last ? [...last.extensions] : []
+  };
+  go('setup');
+}
+
+// ---------- Feuille de score ----------
+
+function sheetScreen() {
+  const g = current(), cats = activeCategories(g.extensions), r = results(g), n = g.players.length;
+  const cat = cats.find((c) => c.id === ui.cat) || cats[0];
+  ui.cat = cat.id;
+  const label = (c) => rowLabel(g, c);
+  const pick = (c, p) => { Object.assign(ui, { cat: c, p, fresh: true, minus: false }); render(); };
+
+  const last = ui.p === n - 1;
+  const nextCat = last ? cats[(cats.indexOf(cat) + 1) % cats.length] : cat, nextP = last ? 0 : ui.p + 1;
+
+  return [
+    h('div', { class: 'bar' },
+      h('h1', null, 'Feuille de score'),
+      h('div', { class: 'chips', role: 'group', 'aria-label': 'Extensions utilisées' },
+        Object.entries(EXTENSIONS).map(([id, e]) => h('button', {
+          type: 'button', class: 'chip', 'data-k': 'ext-' + id, 'aria-pressed': String(g.extensions.includes(id)),
+          onclick: () => { g.extensions = toggled(g.extensions, id); touch(g); render(); }
+        }, e.name))),
+      g.finished
+        ? h('button', { type: 'button', class: 'solid', onclick: () => go('board') }, 'Palmarès')
+        : h('button', { type: 'button', class: 'solid', onclick: askFinish }, 'Terminer la partie')),
+    h('div', { class: 'cols sheet', style: { '--rows': cats.length } },
+      h('div', { class: 'table' },
+        h('table', { class: 'grid panel' + (n > 5 ? ' many' : '') },
+          h('thead', null, h('tr', null,
+            h('th', { scope: 'col' }, h('div', { class: 'corner' }, 'Catégorie')),
+            g.players.map((pl, p) => h('th', { scope: 'col' },
+              h('button', { type: 'button', class: 'who', 'aria-label': `${pl.name}, ${pl.wonder}, modifier`, onclick: () => editPlayer(g, p) },
+                h('b', null, pl.name), h('small', null, pl.wonder)))))),
+          h('tbody', null, cats.map((c) => h('tr', { class: 'c-' + c.id },
+            h('th', { scope: 'row' }, h('div', { class: 'label' }, label(c))),
+            g.players.map((pl, p) => {
+              const v = cellPoints(g, c.id, p);
+              return h('td', null, h('button', {
+                type: 'button', class: 'cell', 'data-k': c.id + p, 'aria-current': c.id === cat.id && p === ui.p ? 'true' : null,
+                'aria-label': `${pl.name}, ${label(c)}, ${v === null ? 'à remplir' : plural(v, 'point')}`,
+                onclick: () => pick(c.id, p)
+              }, fmt(v)));
+            })))),
+          h('tfoot', null, h('tr', null,
+            h('th', { scope: 'row' }, h('div', { class: 'total-label' }, 'Total')),
+            r.totals.map((t, p) => h('td', null,
+              h('div', { class: 'total' + (r.started && r.ranks[p] === 1 ? ' first' : '') },
+                h('span', null, fmt(t)), h('small', null, r.started ? (r.ranks[p] === 1 ? '1er' : r.ranks[p] + 'e') : '–')))))))),
+      h('div', { class: 'entry panel' },
+        h('div', { class: 'title' }, h('h2', null, label(cat)), h('div', { class: 'dim' }, g.players[ui.p].name)),
+        cat.id === 'sci' ? scienceTool(g) : padTool(g, cat),
+        h('div', { class: 'points split' }, h('span', { class: 'dim' }, 'Points marqués'), h('b', null, fmt(r.detail[ui.p][cat.id]))),
+        h('button', { type: 'button', class: 'next', 'data-k': 'next', onclick: () => pick(nextCat.id, nextP) },
+          'Suivant : ' + (last ? label(nextCat) : g.players[nextP].name))))
+  ];
+}
+
+const toggled = (list, id) => Object.keys(EXTENSIONS).filter((e) => (e === id ? !list.includes(e) : list.includes(e)));
+
+function scienceTool(g) {
+  const s = g.entries.sci[ui.p] || [0, 0, 0, 0], b = bestScience(s);
+  const bump = (i, d) => {
+    const next = [...s];
+    next[i] = Math.max(0, Math.min(MAX_SYMBOLS, next[i] + d));
+    g.entries.sci[ui.p] = next;
+    touch(g); render();
+  };
+  const placed = b.add.map((a, i) => (a ? a + ' en ' + SYMBOLS[i][2] : '')).filter(Boolean).join(', ');
+  return h('div', { class: 'tool' },
+    h('div', { class: 'symbols' }, SYMBOLS.map(([label, d], i) => h('div', { class: 'symbol' },
+      icon(d, 32), h('span', null, label),
+      h('button', { type: 'button', 'data-k': 'dec' + i, 'aria-label': 'Retirer ' + label, onclick: () => bump(i, -1) }, '−'),
+      h('b', null, String(s[i])),
+      h('button', { type: 'button', 'data-k': 'inc' + i, 'aria-label': 'Ajouter ' + label, onclick: () => bump(i, 1) }, '+')))),
+    h('div', { class: 'math' },
+      h('div', { class: 'split' }, h('span', null, 'Symboles identiques'), h('b', null, b.n.map((x) => x + '²').join(' + ') + ' = ' + b.squares)),
+      h('div', { class: 'split' }, h('span', null, 'Trios différents'), h('b', null, `${b.sets} × 7 = ${b.sets * 7}`)),
+      h('p', null, placed ? `Symbole au choix placé au mieux : ${placed}.` : 'Ajoute un symbole au choix, l’app le place là où il rapporte le plus.')));
+}
+
+function press(g, cat, k) {
+  const row = g.entries[cat], cur = row[ui.p];
+  let next = cur;
+  if (k === 'neg') {
+    if (!canFlip(g, cat)) return;
+    if (cur) next = -cur; else ui.minus = !ui.minus;
+    ui.fresh = cur ? false : ui.fresh;
+  } else if (k === 'del') {
+    ui.minus = false; ui.fresh = false;
+    next = cur === null ? null : Math.trunc(cur / 10) || null;
+  } else {
+    const base = ui.fresh || cur === null ? 0 : cur;
+    const usual = cat === 'debt' ? -1 : 1;
+    const sign = Math.sign(base) || (ui.minus ? -usual : usual);
+    const size = Math.abs(base) * 10 + k;
+    if (size > 199) return;
+    next = size ? sign * size : 0;
+    if (size) ui.minus = false;
+    ui.fresh = false;
+  }
+  row[ui.p] = next;
+  touch(g); render();
+}
+
+function padTool(g, cat) {
+  const raw = g.entries[cat.id][ui.p];
+  const key = (label, k, aria, off) => h('button', { type: 'button', 'data-k': 'key' + k, 'aria-label': aria || label, disabled: off, onclick: () => press(g, cat.id, k) }, label);
+  return h('div', { class: 'tool' },
+    h('div', { class: 'info' },
+      h('div', { class: 'readout' }, h('span', { class: 'dim' }, cat.id === 'coin' ? 'Pièces' : 'Points'), h('b', null, ui.minus ? (cat.id === 'debt' ? '+' : '−') : fmt(raw))),
+      h('div', { class: 'hint' }, hint(g, cat.id))),
+    h('div', { class: 'keys' },
+      [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => key(String(n), n)),
+      key('±', 'neg', 'Changer de signe', !canFlip(g, cat.id)), key('0', 0), key('⌫', 'del', 'Effacer')));
+}
+
+function verdict(g) {
+  const r = results(g), names = r.winners.map((p) => g.players[p].name), pts = plural(r.totals[r.winners[0]], 'point').replace('-', '−');
+  if (names.length > 1) return `Victoire partagée entre ${joinNames(names)}, avec ${pts} et autant de pièces.`;
+  return `${names[0]} gagne avec ${pts}${r.tieBroken ? ', grâce à ses pièces' : ''}.`;
+}
+
+function askFinish() {
+  const g = current(), r = results(g);
+  const remove = { label: 'Supprimer cette partie', kind: 'danger', act: () => askDelete(g) };
+  const pause = { label: 'Voir le palmarès et reprendre plus tard', act: () => go('board') };
+  if (!r.started) {
+    openDialog('Terminer la partie', h('p', null, 'La feuille est encore vide.'),
+      [{ label: 'Continuer la saisie', kind: 'solid' }, pause, remove]);
+    return;
+  }
+  openDialog('Terminer la partie', h('div', null, h('p', null, h('b', null, verdict(g))),
+    r.empty > 0 && h('p', null, r.empty === 1 ? 'Il reste 1 case vide, elle comptera 0.' : `Il reste ${r.empty} cases vides, elles compteront 0.`)), [
+    { label: 'Terminer et enregistrer', kind: 'solid', act: () => { g.finished = true; touch(g); go('board'); } },
+    { label: 'Continuer la saisie' }, pause, remove
+  ]);
+}
+
+function askDelete(g) {
+  openDialog('Supprimer cette partie ?', h('p', null, `La partie du ${day(g.date)} avec ${joinNames(g.players.map((p) => p.name))} sera effacée pour de bon.`), [
+    { label: 'Garder la partie', kind: 'solid' },
+    { label: 'Supprimer', kind: 'danger', act: () => { data.games = data.games.filter((x) => x !== g); persist(); go('board'); } }
+  ]);
+}
+
+function wonderSelect(value, onpick, attrs) {
+  const opt = (w) => h('option', { value: w }, w);
+  return h('select', { ...attrs, value: undefined, onchange: (e) => onpick(e.target.value) },
+    !value && h('option', { value: '' }, 'Merveille'),
+    WONDERS.map(opt), h('optgroup', { label: 'Extensions' }, MORE_WONDERS.map(opt)), opt(OTHER),
+    value && ![...WONDERS, ...MORE_WONDERS, OTHER].includes(value) && opt(value));
+}
+
+function editPlayer(g, p) {
+  const pl = g.players[p];
+  const input = h('input', { type: 'text', value: pl.name, maxlength: 24, autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done' });
+  let wonder = pl.wonder;
+  const select = wonderSelect(wonder, (w) => { wonder = w; });
+  select.value = wonder;
+  const error = h('p', { role: 'alert' });
+  openDialog('Modifier le joueur', h('div', null,
+    h('label', { class: 'field' }, 'Nom', input), h('label', { class: 'field' }, 'Merveille', select), error), [
+    { label: 'Enregistrer', kind: 'solid', act: () => {
+      const name = tidy(input.value);
+      const why = !name ? 'Il faut un nom.'
+        : g.players.some((x, i) => i !== p && nameKey(x.name) === nameKey(name)) ? 'Un autre joueur porte déjà ce nom.'
+        : wonder !== OTHER && g.players.some((x, i) => i !== p && x.wonder === wonder) ? 'Cette Merveille est déjà prise.' : '';
+      if (why) { error.textContent = why; return false; }
+      g.players[p] = { name: knownName(name), wonder };
+      touch(g); render();
+    } },
+    { label: 'Annuler' }
+  ]);
+}
+
+// ---------- Nouvelle partie ----------
+
+const tidy = (s) => s.trim().replace(/\s+/g, ' ');
+// Reprend l'orthographe déjà connue, pour ne pas compter la même personne deux fois.
+function knownName(name) {
+  for (const g of finished()) for (const p of g.players) if (nameKey(p.name) === nameKey(name)) return p.name;
+  return name;
+}
+
+function setupProblem() {
+  const { players } = ui.setup;
+  if (players.some((p) => !tidy(p.name))) return 'Il manque un nom.';
+  const seen = new Set();
+  for (const p of players) {
+    if (seen.has(nameKey(p.name))) return `« ${tidy(p.name)} » apparaît deux fois.`;
+    seen.add(nameKey(p.name));
+  }
+  const no = players.find((p) => !p.wonder);
+  return no ? `Choisis la Merveille de ${tidy(no.name)}.` : '';
+}
+
+function setupScreen() {
+  const { players, extensions } = ui.setup;
+  const known = leaderboard(finished()).map((r) => r.name);
+  const start = h('button', { type: 'button', class: 'go', 'data-k': 'go', onclick: startGame }, `Commencer à ${players.length} joueurs`);
+  const missing = h('div', { class: 'missing', role: 'status' });
+  const check = () => { const why = setupProblem(); start.disabled = !!why; missing.textContent = why; missing.hidden = !why; };
+  const swapUp = (i) => { [players[i - 1], players[i]] = [players[i], players[i - 1]]; render(); };
+
+  const screen = [
+    h('div', { class: 'bar' }, h('h1', null, 'Nouvelle partie'),
+      h('button', { type: 'button', class: 'ghost', onclick: () => go('board') }, 'Palmarès')),
+    h('div', { class: 'cols' },
+      h('div', { class: 'players panel scroll' },
+        h('h2', null, 'Joueurs autour de la table'),
+        h('p', { class: 'dim' }, 'Garde l’ordre des places : l’app saura qui est voisin de qui pour les cartes violettes.'),
+        h('datalist', { id: 'known' }, known.map((n) => h('option', { value: n }))),
+        players.map((p, i) => {
+          const who = tidy(p.name) || 'joueur ' + (i + 1);
+          // Choisir une Merveille déjà prise échange les deux.
+          const select = wonderSelect(p.wonder, (w) => {
+            const other = w !== OTHER && players.find((q) => q !== p && q.wonder === w);
+            if (other) other.wonder = p.wonder;
+            p.wonder = w; render();
+          }, { 'aria-label': 'Merveille de ' + who, 'data-k': 'w' + i });
+          select.value = p.wonder;
+          return h('div', { class: 'player' },
+            h('input', {
+              type: 'text', value: p.name, placeholder: 'Nom du joueur', 'aria-label': 'Nom du joueur ' + (i + 1), 'data-k': 'n' + i,
+              maxlength: 24, list: 'known', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', autocapitalize: 'words', enterkeyhint: 'done',
+              oninput: (e) => { p.name = e.target.value; check(); },
+              onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); }
+            }),
+            select,
+            h('button', { type: 'button', class: 'square', 'data-k': 'up' + i, disabled: i === 0, 'aria-label': 'Monter ' + who, onclick: () => swapUp(i) }, icon('M4 13l6-6 6 6', 20)),
+            h('button', { type: 'button', class: 'square', 'data-k': 'rm' + i, disabled: players.length <= MIN_PLAYERS, 'aria-label': 'Retirer ' + who, onclick: () => { players.splice(i, 1); render(); } }, icon('M5 5l10 10M15 5L5 15', 20)));
+        }),
+        players.length < MAX_PLAYERS && h('button', { type: 'button', class: 'add', 'data-k': 'add', onclick: () => {
+          players.push({ name: '', wonder: '' }); render();
+          app.querySelector(`[data-k="n${players.length - 1}"]`)?.focus();
+        } }, 'Ajouter un joueur')),
+      h('div', { class: 'side' },
+        h('div', { class: 'exts panel scroll' }, h('h2', null, 'Extensions utilisées'),
+          Object.entries(EXTENSIONS).map(([id, e]) => h('button', {
+            type: 'button', class: 'switch', role: 'switch', 'data-k': 's-' + id, 'aria-checked': String(extensions.includes(id)),
+            onclick: () => { ui.setup.extensions = toggled(ui.setup.extensions, id); render(); }
+          }, h('span', null, h('b', null, e.name), h('small', null, e.adds)), h('span', { class: 'track' })))),
+        missing, start))
+  ];
+  check();
+  return screen;
+}
+
+function startGame() {
+  if (setupProblem()) return;
+  const begin = () => {
+    const g = newGame(ui.setup.players.map((p) => ({ name: knownName(tidy(p.name)), wonder: p.wonder })), ui.setup.extensions);
+    data.games.push(g);
+    persist();
+    // Demande à l'iPad de ne pas effacer les données quand il manque de place.
+    navigator.storage?.persist?.().catch(() => {});
+    openSheet(g);
+  };
+  const old = running();
+  if (!old) return begin();
+  openDialog('Une partie est déjà en cours', h('p', null, `Celle du ${day(old.date)} avec ${joinNames(old.players.map((p) => p.name))} n’est pas terminée.`), [
+    { label: 'Reprendre la partie en cours', kind: 'solid', act: () => openSheet(old) },
+    { label: 'La supprimer et commencer la nouvelle', kind: 'danger', act: () => { data.games = data.games.filter((g) => g !== old); begin(); } }
+  ]);
+}
+
+// ---------- Palmarès ----------
+
+function boardScreen() {
+  const games = finished(), rows = leaderboard(games), max = Math.max(1, ...rows.map((r) => r.wins)), live = running();
+  return [
+    h('div', { class: 'bar' }, h('h1', null, 'Palmarès'),
+      h('button', { type: 'button', class: 'ghost', onclick: openSettings }, 'Réglages'),
+      (live || games[0]) && h('button', { type: 'button', class: 'ghost', onclick: () => openSheet(live || games[0]) }, live ? 'Partie en cours' : 'Dernière feuille'),
+      h('button', { type: 'button', class: 'solid', onclick: openSetup }, 'Nouvelle partie')),
+    h('div', { class: 'cols' },
+      h('div', { class: 'wins panel scroll' },
+        h('div', { class: 'split' }, h('h2', null, 'Victoires'), h('span', { class: 'dim' }, plural(games.length, 'partie'))),
+        rows.length ? rows.map((r) => h('div', { class: 'rank' + (r.wins && r.wins === max ? ' first' : '') },
+          h('b', null, String(r.wins)),
+          h('div', null,
+            h('div', { class: 'split' }, h('span', { class: 'name' }, r.name), h('small', null, r.rate + ' % de victoires')),
+            h('div', { class: 'meter' }, h('i', { style: { width: (100 * r.wins) / max + '%' } })),
+            h('small', null, `Moyenne ${fmt(r.average)}, record ${fmt(r.best)}`))))
+          : h('p', { class: 'dim' }, 'Le classement apparaîtra après la première partie terminée.')),
+      h('div', { class: 'recent panel scroll' },
+        h('h2', null, 'Dernières parties'),
+        games.length ? h('table', { class: 'games' },
+          h('thead', null, h('tr', null, [['Date', 20], ['Vainqueur', 28], ['Score', 14], ['Extensions', 38]].map(([t, w]) =>
+            h('th', { scope: 'col', class: t === 'Score' && 'num', style: { width: w + '%' } }, t)))),
+          h('tbody', null, games.map((g) => {
+            const r = results(g), w = r.winners.map((p) => g.players[p]);
+            return h('tr', { onclick: () => openGame(g) },
+              h('th', { scope: 'row' }, h('button', { type: 'button', 'aria-label': 'Ouvrir la partie du ' + day(g.date) }, day(g.date))),
+              h('td', null, w.length > 1 ? joinNames(w.map((x) => x.name)) : `${w[0].name}, ${w[0].wonder}`),
+              h('td', { class: 'num' }, fmt(r.totals[r.winners[0]])),
+              h('td', null, extNames(g)));
+          })))
+          : h('p', { class: 'dim empty' }, 'Aucune partie terminée pour l’instant.')))
+  ];
+}
+
+function openGame(g) {
+  openDialog('Partie du ' + day(g.date), h('p', null, verdict(g)), [
+    { label: 'Ouvrir la feuille', kind: 'solid', act: () => openSheet(g) },
+    { label: 'Fermer' },
+    { label: 'Supprimer cette partie', kind: 'danger', act: () => askDelete(g) }
+  ]);
+}
+
+// ---------- Réglages : sauvegarde et apparence ----------
+
+function openSettings() {
+  const status = h('p', { role: 'status' });
+  const say = (t) => { status.textContent = t; };
+  const pickFile = (accept, act) => {
+    const f = h('input', { type: 'file', accept, hidden: true, onchange: async () => { if (f.files[0]) await act(f.files[0]); f.remove(); } });
+    d.append(f); f.click();
+  };
+  const glass = h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(data.glass), onclick: () => {
+    data.glass = !data.glass; persist(); applyLook();
+    glass.setAttribute('aria-checked', String(data.glass)); photoRow.hidden = !data.glass;
+  } }, h('span', null, h('b', null, 'Effet verre'), h('small', null, 'Fond en couleur ou photo de ton choix')), h('span', { class: 'track' }));
+  const photoRow = h('div', { class: 'stack row' },
+    h('button', { type: 'button', class: 'ghost', onclick: () => pickFile('image/*', async (file) => {
+      try { await savePhoto(await shrink(file)); await applyLook(); say('Photo enregistrée.'); } catch { say('Cette image n’a pas pu être lue ou enregistrée.'); }
+    }) }, 'Choisir une photo'),
+    h('button', { type: 'button', class: 'ghost', onclick: async () => { await savePhoto(null).catch(() => {}); applyLook(); say('Photo retirée.'); } }, 'Retirer la photo'));
+  photoRow.hidden = !data.glass;
+
+  const d = openDialog('Réglages', h('div', null,
+    h('h3', null, 'Sauvegarde'),
+    h('p', null, 'Tes parties restent sur cet iPad. Exporte un fichier de temps en temps : c’est ta seule copie si l’app est supprimée.'),
+    h('div', { class: 'stack row' },
+      h('button', { type: 'button', class: 'ghost', disabled: !data.games.length, onclick: () => exportGames(say) }, 'Exporter'),
+      h('button', { type: 'button', class: 'ghost', onclick: () => pickFile('.json,application/json', async (file) => {
+        try {
+          const m = mergeGames(data.games, parseImport(await file.text()));
+          data.games = m.games; persist(); render();
+          say([m.added ? plural(m.added, 'partie') + (m.added > 1 ? ' ajoutées.' : ' ajoutée.') : 'Aucune nouvelle partie.',
+            m.updated ? plural(m.updated, 'partie') + ' mise' + (m.updated > 1 ? 's' : '') + ' à jour.' : '',
+            m.skipped ? 'La partie en cours du fichier est ignorée, car une autre est en cours ici.' : ''].join(' '));
+        } catch (e) { say('Import impossible : ' + e.message + '. Rien n’a été modifié.'); }
+      }) }, 'Importer')),
+    h('h3', null, 'Apparence'), glass, photoRow, status), [{ label: 'Fermer', kind: 'solid' }]);
+}
+
+async function exportGames(say) {
+  const now = new Date(), p2 = (n) => String(n).padStart(2, '0');
+  const name = `palmares-7-wonders-${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}.json`;
+  const file = new File([exportText(data.games)], name, { type: 'application/json' });
+  // Sur iPad, le menu de partage permet « Enregistrer dans Fichiers ».
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); say('Fichier transmis.'); return; }
+    catch (e) { if (e.name === 'AbortError') { say('Export annulé.'); return; } }
+  }
+  const a = h('a', { href: URL.createObjectURL(file), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  say('Fichier ' + name + ' créé dans les téléchargements.');
+}
+
+// Réduit la photo pour qu'elle reste légère : elle est floutée de toute façon.
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = h('canvas', { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k) });
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.8);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+async function applyLook() {
+  document.documentElement.dataset.look = data.glass ? 'verre' : 'noir';
+  const photo = data.glass ? await loadPhoto() : null;
+  document.getElementById('photo').style.backgroundImage = photo ? `url("${photo}")` : '';
+}
+
+// ---------- Démarrage ----------
+
+applyLook();
+document.getElementById('warning').hidden = storage.ok;
+const live = running();
+if (live) openSheet(live); else if (data.games.length) go('board'); else openSetup();
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
