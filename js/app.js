@@ -8,7 +8,7 @@ import { showPodium } from './podium.js';
 import { revealCards } from './reveal.js';
 import { h, icon, openDialog } from './dom.js';
 
-const VERSION = '1.5';
+const VERSION = '1.6';
 const OTHER = 'Autre merveille';
 
 const SYMBOLS = [

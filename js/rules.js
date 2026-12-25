@@ -4,7 +4,7 @@
 export const INFO = {
   mil: {
     what: 'Tes victoires et tes défaites contre tes deux voisins, à la fin de chaque Âge.',
-    how: ['Victoire : +1 à l’Âge I, +3 à l’Âge II, +5 à l’Âge III.', 'Défaite : −1, quel que soit l’Âge.', 'Force égale : aucun jeton.', 'Additionne tous tes jetons. Le total peut être négatif.'],
+    how: ['Victoire : +1 à l’Âge I, +3 à l’Âge II, +5 à l’Âge III.', 'Défaite : −1, quel que soit l’Âge.', 'Force égale : aucun jeton.', 'Additionne tous tes jetons. Le total peut être négatif.', 'Une carte te fait gagner, perdre ou défausser des jetons ? Corrige-les avec − et +.'],
     example: 'Deux victoires à l’Âge II et une défaite : 3 + 3 − 1 = 5 points.',
     teams: 'En équipes : pas de conflit avec ton équipier, et 2 jetons au lieu d’un contre ton autre voisin. Si l’un de vous deux utilise Diplomatie, un seul jeton.'
   },
@@ -35,15 +35,15 @@ export const INFO = {
     what: 'Tes symboles scientifiques : compas, engrenages et tablettes.',
     how: ['Symboles identiques : leur nombre multiplié par lui-même (1, 4, 9, 16, 25…).', 'Trio différent (un compas, un engrenage, une tablette) : +7 points.', 'Les deux s’additionnent.', 'Un symbole « au choix » se compte à part : l’app le place là où il rapporte le plus.'],
     example: '3 compas, 1 engrenage, 1 tablette : 9 + 1 + 1 + 7 = 18 points.',
-    ext: { leaders: 'Leaders : compte ici les symboles donnés par un leader. Les points en plus par trio se notent sur la ligne Leaders.' }
+    ext: { cities: 'Cities : un symbole copié chez un voisin s’ajoute à ceux du même type.', leaders: 'Leaders : compte ici les symboles donnés par un leader. Si c’est « celui que tu as le plus », ajoute-le toi-même à ce type, pas dans « au choix ». Les points en plus par trio se notent sur la ligne Leaders.' }
   },
   lead: {
     what: 'Les points de tes leaders recrutés.',
-    how: ['Additionne les points donnés par chaque leader face visible.', 'Certains ajoutent un bonus à une autre catégorie : +3 par trio de science, +1 par lot de 3 pièces, +1 par jeton victoire. Compte ces bonus ici.', 'Les pièces et les symboles gagnés se comptent dans le Trésor et la Science.']
+    how: ['Additionne les points donnés par chaque leader face visible.', 'Certains ajoutent un bonus à une autre catégorie : +3 par trio de science, +1 par lot de 3 pièces, +1 par jeton victoire. Compte ces bonus ici.', 'D’autres ont une condition : aucune défaite, plus de pièces ou de cartes d’une couleur que chacun de tes voisins. Vérifie-la à la fin.', 'Les pièces et les symboles gagnés se comptent dans le Trésor et la Science.']
   },
   blk: {
     what: 'Les bâtiments noirs de Cities.',
-    how: ['Additionne les points indiqués sur tes cartes noires.', 'Les dettes ont leur propre ligne.']
+    how: ['Additionne les points indiqués sur tes cartes noires.', 'Certaines comptent autre chose : tes cartes noires ou tes jetons victoire.', 'Les dettes ont leur propre ligne.']
   },
   debt: {
     what: 'Les jetons Dette pris quand tu n’as pas payé.',
@@ -88,13 +88,13 @@ export const RULES = [
     'Comptez les points après les conflits de l’Âge III. Sur la feuille de score, touche le nom d’une catégorie pour savoir comment la compter.',
     'À égalité de points, le plus de pièces l’emporte. Si l’égalité demeure, la victoire est partagée.'] },
   { title: 'Leaders', body: [
-    ['Départ avec 6 pièces au lieu de 3.', 'Avant l’Âge I, chacun choisit 4 leaders : on en garde un, on passe les autres à droite, et on recommence.', 'Au début de chaque Âge, joue un leader : recrute-le en payant son coût en pièces, utilise-le pour une étape de Merveille, ou vends-le pour 3 pièces.', 'À l’Âge III, le leader restant retourne dans la boîte.']] },
+    ['Départ avec 6 pièces au lieu de 3.', 'Avant l’Âge I, chacun choisit 4 leaders : on en garde un, on passe les autres à droite, et on recommence.', 'Au début de chaque Âge, joue un leader : recrute-le en payant son coût en pièces, utilise-le pour une étape de Merveille, ou vends-le pour 3 pièces.', 'À l’Âge III, le leader restant retourne dans la boîte, sauf pour Rome côté Nuit.']] },
   { title: 'Cities', body: [
-    ['Ajoute à chaque Âge autant de cartes noires que de joueurs : 8 cartes en main et un tour de plus.', 'Perte de pièces : pour chaque pièce que tu ne paies pas, prends une dette de −1. Elle ne se rembourse jamais.', 'Diplomatie : ce jeton te retire des conflits militaires de l’Âge. Tes voisins s’affrontent alors entre eux.']] },
+    ['Ajoute à chaque Âge autant de cartes noires que de joueurs : 8 cartes en main et un tour de plus.', 'Perte de pièces : pour chaque pièce que tu ne paies pas, prends une dette de −1. Elle ne se rembourse jamais. Tu peux choisir la dette même si tu as de quoi payer.', 'Diplomatie : ce jeton te retire des conflits militaires de l’Âge. Tes voisins s’affrontent alors entre eux. Il est obligatoire, et un seul sert à chaque Âge.']] },
   { title: 'Armada', body: [
     ['8 cartes en main et un tour de plus par Âge.', 'En construisant une carte rouge, jaune, bleue ou verte, tu peux payer en plus pour avancer la flotte de cette couleur. Une étape de Merveille avance la flotte liée à ta Merveille.', 'Rouge : force navale. Jaune : commerce et taxes. Bleue : points. Verte : îles.', 'À la fin de l’Âge, les forces navales de tous les joueurs sont comparées.', 'Vendre une carte rapporte 3 pièces, ou avance la flotte jaune d’une case.', 'Chaque carte violette est limitée à 10 points.']] },
   { title: 'Edifice', body: [
-    ['Un édifice est posé pour chaque Âge, avec des pions Participation.', 'Une fois par Âge, quand tu construis une étape de Merveille, tu peux payer en plus pour prendre un pion.', 'Dernier pion pris : l’édifice est construit et chaque participant reçoit la récompense.', 'S’il reste un pion à la fin de l’Âge, ceux qui n’ont pas participé subissent la pénalité. Qui ne peut pas la payer en entier prend une dette (−2, −3 ou −5).']] },
+    ['Un édifice est posé pour chaque Âge, avec des pions Participation.', 'Une fois par Âge, quand tu construis une étape de Merveille, tu peux payer en plus pour prendre un pion.', 'Dernier pion pris : l’édifice est construit et chaque participant reçoit la récompense.', 'S’il reste un pion à la fin de l’Âge, ceux qui n’ont pas participé subissent la pénalité. Qui ne peut pas la payer en entier prend une dette (−2, −3 ou −5).', 'Avec Armada, une étape de Merveille permet de participer à l’édifice ou d’avancer une flotte, pas les deux.']] },
   { title: 'En équipes', body: [
     'À 4 ou 6 joueurs, avec Cities ou Armada. Active « Jouer en équipes » dans Nouvelle partie.',
     ['Équipes de 2, assis côte à côte. On peut se parler et se montrer ses cartes, pas s’échanger de cartes ni se prêter de pièces.', 'Pas de conflit militaire avec ton équipier. Contre ton autre voisin, tu prends 2 jetons au lieu d’un.', 'Les conflits navals restent individuels.', 'Une carte qui fait perdre des pièces touche aussi ton équipier.', 'On additionne les scores des deux équipiers. À égalité, l’équipe qui a le plus de pièces gagne.']] }
