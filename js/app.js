@@ -1,6 +1,8 @@
 import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, TOKEN_VALUES, WONDERS, activeCategories, canTeam, drawWonders, isRecord, podium, tokenPoints, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
 import { newGame, load, save, storage, SIDES, exportText, parseImport, mergeGames, unsaved, shouldRemind, loadPhoto, savePhoto } from './store.js';
 import { effectsPage } from './effects.js';
+import { prepList } from './prep.js';
+import { art } from './art.js';
 import { sourceList } from './sources.js';
 import { openSeats } from './seats.js';
 import { guideSteps, conflictPairs, pairKey, applyWar, applySea, navalPoints, seaForce } from './guide.js';
@@ -10,7 +12,7 @@ import { showPodium } from './podium.js';
 import { revealCards } from './reveal.js';
 import { h, icon, openDialog } from './dom.js';
 
-const VERSION = '1.7';
+const VERSION = '1.8';
 const OTHER = 'Autre merveille';
 
 const SYMBOLS = [
@@ -252,7 +254,9 @@ function scienceTool(g) {
 // ---------- Guide de partie ----------
 
 function guideAt(g) {
-  const steps = guideSteps(g.extensions), i = Math.max(0, steps.findIndex((s) => s.key === g.step));
+  const steps = guideSteps(g.extensions), k = steps.findIndex((s) => s.key === g.step);
+  // Une partie d'avant la fiche de mise en place reprend à la première étape de jeu.
+  const i = k < 0 ? 1 : k;
   return { steps, i, step: steps[i] };
 }
 
@@ -263,12 +267,33 @@ function guideBar(g) {
   const settled = war >= 0 && (sea ? g.seas : g.wars)[war];
   return h('div', { class: 'guide', role: 'group', 'aria-label': 'Guide de partie' },
     iconButton('back', 'Étape précédente', () => move(-1), { disabled: i === 0 }),
-    h('button', { type: 'button', class: 'now', 'data-k': 'g-now', 'aria-label': `${step.title}, ${step.text}. Détails`, onclick: () => showStep(g) },
+    h('button', { type: 'button', class: 'now', 'data-k': 'g-now', 'aria-label': `${step.title}, ${step.text}. Détails`, onclick: () => (step.key === 'setup' ? showPrep(g) : showStep(g)) },
       h('b', null, step.title), h('small', null, settled ? step.text + ' : réglés' : step.text)),
+    step.key === 'setup' && h('button', { type: 'button', class: 'ghost', 'data-k': 'g-prep', onclick: () => showPrep(g) }, 'Voir la liste'),
     war >= 0 && h('button', { type: 'button', class: settled ? 'ghost' : 'solid', 'data-k': 'g-war', onclick: () => (sea ? askSea : askWar)(g, war, move) }, settled ? 'Revoir' : 'Régler'),
     i < steps.length - 1 && h('button', { type: 'button', class: war >= 0 && !settled ? 'ghost' : 'solid', 'data-k': 'g-next', onclick: () => move(1) }, war >= 0 && !settled ? 'Passer' : 'Suite'));
 }
 
+// Fiche de mise en place. On peut la fermer sans tout cocher.
+function showPrep(g) {
+  const groups = prepList(g.players.length, g.extensions), all = groups.flatMap((x) => x.items), count = h('p', { class: 'dim', 'aria-live': 'polite' });
+  const tell = () => { const n = all.filter((x) => g.prep.includes(x.id)).length; count.textContent = n === all.length ? 'Tout est prêt.' : `${n} sur ${all.length}. Touche une ligne pour la cocher.`; };
+  const line = (x) => {
+    const [name, n] = x.art.split(':');
+    const b = h('button', { type: 'button', class: 'prep-line', role: 'checkbox', 'data-k': 'prep-' + x.id, 'aria-checked': String(g.prep.includes(x.id)), onclick: () => {
+      const on = !g.prep.includes(x.id);
+      g.prep = on ? [...g.prep, x.id] : g.prep.filter((y) => y !== x.id);
+      b.setAttribute('aria-checked', String(on)); touch(g); tell();
+    } }, art(name, n, 38), h('span', null, h('b', null, x.title), h('small', null, x.text)), h('i', { 'aria-hidden': 'true' }));
+    return b;
+  };
+  tell();
+  const d = openDialog('Mise en place', h('div', null, count, h('div', { class: 'prep' }, groups.map((x) => h('section', null, h('h3', null, x.title), x.items.map(line))))), [
+    { label: 'C’est prêt', kind: 'solid', act: () => { if (g.step === 'setup') { const { steps } = guideAt(g); g.step = steps[1].key; touch(g); render(); } } },
+    { label: 'Fermer' }
+  ]);
+  d.classList.add('prep-box');
+}
 function showStep(g) {
   const { steps, i, step } = guideAt(g);
   openDialog(`${step.title} : ${step.text}`, h('div', { class: 'explain' }, h('ul', null, step.more.map((x) => h('li', null, x))),
@@ -646,6 +671,7 @@ function startGame() {
     // Demande à l'iPad de ne pas effacer les données quand il manque de place.
     navigator.storage?.persist?.().catch(() => {});
     openSheet(g);
+    if (data.guide) showPrep(g);
   };
   const old = running();
   if (!old) return begin();

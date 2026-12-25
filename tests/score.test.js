@@ -4,6 +4,7 @@ import { EXTENSIONS, bestScience, results, leaderboard, activeCategories } from 
 import { newGame, exportText, parseImport, mergeGames, cleanGame, unsaved, shouldRemind } from '../js/store.js';
 import { canTeam, isRecord, podium, WONDERS, drawWonders, tokenPoints } from '../js/score.js';
 import { applySea, applyWar, navalPoints, seaForce, warTokens, conflictPairs, guideSteps, pairKey, turns } from '../js/guide.js';
+import { prepList } from '../js/prep.js';
 import { ART } from '../js/art.js';
 import { GROUPS, effectsOf } from '../js/effects.js';
 import { CARDS, sourcesOf } from '../js/sources.js';
@@ -245,8 +246,8 @@ test('record personnel : seulement face aux parties plus anciennes', () => {
 });
 
 test('guide : étapes et nombre de tours selon les extensions', () => {
-  assert.deepEqual(guideSteps([]).map((s) => s.key), ['play1', 'mil1', 'play2', 'mil2', 'play3', 'mil3', 'end']);
-  assert.deepEqual(guideSteps(['leaders', 'cities', 'armada', 'edifice']).map((s) => s.key).slice(0, 6), ['draft', 'lead1', 'play1', 'edi1', 'mil1', 'nav1']);
+  assert.deepEqual(guideSteps([]).map((s) => s.key), ['setup', 'play1', 'mil1', 'play2', 'mil2', 'play3', 'mil3', 'end']);
+  assert.deepEqual(guideSteps(['leaders', 'cities', 'armada', 'edifice']).map((s) => s.key).slice(0, 7), ['setup', 'draft', 'lead1', 'play1', 'edi1', 'mil1', 'nav1']);
   assert.deepEqual([[], ['cities'], ['armada'], ['cities', 'armada'], ['leaders', 'edifice']].map(turns), [6, 7, 7, 8, 6]);
   assert.deepEqual(guideSteps([]).filter((s) => /^play/.test(s.key)).map((s) => s.text), ['6 tours, passez à gauche', '6 tours, passez à droite', '6 tours, passez à gauche']);
 });
@@ -370,4 +371,26 @@ test('effets : fiches complètes, dessins connus, filtrées par extension', () =
     }
   }
   assert.equal(effectsOf(GROUPS.find((g) => g.id === 'violette'), []).length, 5);
+});
+
+test('mise en place : nombres selon les joueurs et les extensions', () => {
+  const find = (n, ext) => Object.fromEntries(prepList(n, ext).flatMap((x) => x.items).map((x) => [x.id, x]));
+  const all = ['leaders', 'cities', 'armada', 'edifice'];
+  assert.deepEqual(Object.keys(find(3, [])), ['ages', 'guild', 'mix', 'bank', 'wonder', 'coins', 'hand']);
+  for (let n = 3; n <= 7; n++) assert.match(find(n, []).guild.title, new RegExp(`^${n + 2} `));
+  assert.deepEqual([3, 4, 5, 6, 7].map((n) => parseInt(find(n, ['edifice']).pawns.title)), [2, 3, 3, 4, 5]);
+  assert.deepEqual([[], ['cities'], ['armada'], all].map((e) => parseInt(find(5, e).hand.title)), [7, 8, 8, 9]);
+  assert.deepEqual([find(4, []).coins.title, find(4, ['leaders']).coins.title], ['3 pièces', '6 pièces']);
+  assert.match(find(3, ['armada']).navy.text, /5 cartes marquées 4\+/);
+  assert.doesNotMatch(find(4, ['armada']).navy.text, /marquées/);
+  assert.equal(find(4, ['edifice']).debt.title, 'Les dettes');
+  assert.match(find(4, all).debt.title, /Diplomatie/);
+  for (const x of Object.values(find(7, all))) assert.ok(ART[x.art.split(':')[0]] && x.title && x.text, x.id);
+});
+
+test('mise en place : cases cochées conservées, anciennes parties acceptées', () => {
+  const g = game(3); g.prep = ['ages', 'ages', 'coins', 7, '<b>'];
+  assert.deepEqual(cleanGame(g).prep, ['ages', 'coins']);
+  delete g.prep;
+  assert.deepEqual(cleanGame(g).prep, []);
 });
