@@ -20,11 +20,11 @@ const LIST = {
     [['piece', GOLD], 'Chaque lot de 3 pièces qui te reste', '1']
   ],
   won: [
-    [['etape', WON], 'Étape construite qui porte des points', 'sa valeur'],
+    [['etape', WON], 'Nombre dans la couronne de laurier, sur chaque étape construite', 'sa valeur'],
     [['leader', LEAD], 'Leader confié à la Merveille Abou Simbel', '2 × son coût', 'leaders']
   ],
   blue: [
-    [[['bleue', '']], 'Chaque carte bleue', 'sa valeur'],
+    [[['bleue', '']], 'Nombre dans la couronne de laurier, sur chaque carte bleue', 'sa valeur'],
     [['naval', SEA], 'Case atteinte par ta flotte bleue', 'sa valeur', 'armada']
   ],
   yel: [
@@ -66,7 +66,7 @@ const LIST = {
     [each(['noire'], 1), 'Tes cartes noires', 'par carte', 'cities']
   ],
   blk: [
-    [[['noire', '']], 'Points indiqués sur la carte', 'sa valeur'],
+    [[['noire', '']], 'Nombre dans la couronne de laurier, sur la carte', 'sa valeur'],
     [each(['noire'], 1), 'Tes cartes noires', 'par carte'],
     [['victoire', RED], 'Tes jetons victoire', '1 chacun'],
     [['victoire', RED], 'Tes jetons victoire de la valeur montrée', 'selon la carte']
@@ -86,7 +86,7 @@ const LIST = {
     [['defaite', SEA], 'Dernier en force navale', '−1, −2, −3']
   ],
   isl: [
-    [['ile', ISLE], 'Points indiqués sur l’île', 'sa valeur'],
+    [['ile', ISLE], 'Nombre dans la couronne de laurier, sur l’île', 'sa valeur'],
     [['ile', ISLE], 'Île qui compte toutes tes îles, elle comprise', '2 chacune']
   ]
 };

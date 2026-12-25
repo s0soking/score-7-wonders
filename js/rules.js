@@ -19,7 +19,7 @@ export const INFO = {
   },
   blue: {
     what: 'Tes bâtiments civils.',
-    how: ['Additionne les points indiqués sur tes cartes bleues.'],
+    how: ['Additionne les nombres inscrits dans les couronnes de laurier de tes cartes bleues.', 'Un laurier se note toujours sur la ligne de la couleur de sa carte.'],
     ext: { armada: 'Armada : ajoute les points de la case atteinte par ta flotte bleue.' }
   },
   yel: {
