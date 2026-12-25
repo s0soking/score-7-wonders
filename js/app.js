@@ -1,5 +1,6 @@
 import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, TOKEN_VALUES, WONDERS, activeCategories, canTeam, drawWonders, isRecord, podium, tokenPoints, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
 import { newGame, load, save, storage, SIDES, exportText, parseImport, mergeGames, unsaved, shouldRemind, loadPhoto, savePhoto } from './store.js';
+import { openSeats } from './seats.js';
 import { guideSteps, conflictPairs, pairKey, applyWar } from './guide.js';
 import { INFO, RULES, BOOKLETS } from './rules.js';
 import { watchUpdates, updateReady, applyUpdate, checkUpdate } from './update.js';
@@ -498,6 +499,16 @@ function drawAll() {
   revealCards(s.players, ICONS, drawAll);
 }
 
+// Places autour de la table : facultatif, la liste prend simplement cet ordre.
+function placeAll() {
+  const s = ui.setup;
+  openSeats(s.players, !!s.teams && canTeam(s.players.length, s.extensions), (order) => {
+    order.forEach((p) => { p.seated = true; });
+    s.players = order;
+    render();
+  });
+}
+
 function toggleExtension(id) {
   const s = ui.setup;
   s.extensions = toggled(s.extensions, id);
@@ -524,9 +535,11 @@ function setupScreen() {
       h('button', { type: 'button', class: 'ghost', onclick: () => go('board') }, 'Palmarès')),
     h('div', { class: 'cols' },
       h('div', { class: 'players panel scroll' },
-        h('div', { class: 'draw' }, h('h2', null, 'Joueurs autour de la table'),
+        h('div', { class: 'draw' }, h('h2', null, 'Joueurs'),
+          h('button', { type: 'button', class: 'ghost', 'data-k': 'seats', onclick: placeAll }, 'Placer à table'),
           h('button', { type: 'button', class: 'ghost', 'data-k': 'draw', onclick: drawAll }, icon(ICONS.dice, 24, 2.2), ui.setup.drawn ? 'Relancer' : 'Tirer au sort')),
-        h('p', { class: 'dim' }, data.guide ? 'Suis l’ordre de la table : le guide s’en sert pour les conflits entre voisins.' : 'Tire les Merveilles au sort, ou choisis-les une par une.'),
+        h('p', { class: 'dim' }, players.every((p) => p.seated) ? 'Places choisies : la liste suit l’ordre de la table.'
+          : data.guide ? 'Place les joueurs à table, ou suis son ordre dans la liste : il sert aux conflits entre voisins.' : 'Tire les Merveilles au sort, ou choisis-les une par une.'),
         h('datalist', { id: 'known' }, known.map((n) => h('option', { value: n }))),
         players.map((p, i) => {
           const who = tidy(p.name) || 'joueur ' + (i + 1);

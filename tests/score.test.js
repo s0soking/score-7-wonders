@@ -4,6 +4,7 @@ import { bestScience, results, leaderboard, activeCategories } from '../js/score
 import { newGame, exportText, parseImport, mergeGames, cleanGame, unsaved, shouldRemind } from '../js/store.js';
 import { canTeam, isRecord, podium, WONDERS, drawWonders, tokenPoints } from '../js/score.js';
 import { applyWar, conflictPairs, guideSteps, pairKey, turns } from '../js/guide.js';
+import { seatPosition, sit, tapSeat } from '../js/seats.js';
 import { INFO } from '../js/rules.js';
 import { CATEGORIES } from '../js/score.js';
 
@@ -274,4 +275,19 @@ test('conflits : jetons donnés, Âge refait, ajouts à la main conservés', () 
   assert.equal(g.entries.mil[1], 8);
   const old = game(3); delete old.wars; delete old.step;
   assert.deepEqual([cleanGame(old).wars, cleanGame(old).step], [[null, null, null], '']);
+});
+
+test('places : sens horaire, assise à la suite, échange et déplacement', () => {
+  const [bas, gauche, haut, droite] = [0, 1, 2, 3].map((i) => seatPosition(i, 4));
+  assert.ok(bas.y > 80 && haut.y < 20 && gauche.x < 20 && droite.x > 80);
+  let s = { seats: [null, null, null], sel: 0 };
+  s = sit(s, 'a');
+  assert.deepEqual(s, { seats: ['a', null, null], sel: 1 });
+  s = sit(tapSeat(s, 2), 'b');
+  assert.deepEqual(s, { seats: ['a', null, 'b'], sel: 1 });
+  s = sit(s, 'c');
+  assert.deepEqual(s, { seats: ['a', 'c', 'b'], sel: null });
+  assert.deepEqual(tapSeat(tapSeat(s, 0), 2), { seats: ['b', 'c', 'a'], sel: null });
+  assert.deepEqual(tapSeat(tapSeat(s, 1), 1), { seats: ['a', 'c', 'b'], sel: null });
+  assert.deepEqual(tapSeat({ seats: ['a', null], sel: 0 }, 1), { seats: [null, 'a'], sel: null });
 });

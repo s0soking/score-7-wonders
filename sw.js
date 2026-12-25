@@ -1,10 +1,10 @@
 // Mode hors ligne : tous les fichiers de l'app sont copiés sur l'iPad à la première ouverture.
 // VERSION est calculée par « npm run version » : à relancer après chaque modification, sinon l'iPad garde l'ancienne app.
-const VERSION = '6ce707b185';
+const VERSION = '89bf930bac';
 const CACHE = 'score7w-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'js/app.js', 'js/dom.js', 'js/guide.js', 'js/podium.js', 'js/reveal.js', 'js/rules.js', 'js/score.js', 'js/store.js', 'js/update.js',
+  'js/app.js', 'js/dom.js', 'js/guide.js', 'js/podium.js', 'js/reveal.js', 'js/rules.js', 'js/score.js', 'js/seats.js', 'js/store.js', 'js/update.js',
   'fonts/commissioner-latin-wght-normal.woff2', 'fonts/commissioner-latin-ext-wght-normal.woff2',
   'fonts/marcellus-latin-400-normal.woff2', 'fonts/marcellus-latin-ext-400-normal.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'
