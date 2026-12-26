@@ -5,7 +5,7 @@ App web installable sur iPad, qui marche hors ligne. Projet personnel, sans lien
 
 ## Tes données
 
-Les noms, les scores et la photo de fond restent sur l'iPad. Rien n'est envoyé, et ce dépôt n'en contient aucun.
+Les noms, les scores et les photos ajoutées restent sur l'iPad. Rien n'est envoyé, et ce dépôt n'en contient aucun.
 L'export (Options, puis Sauvegarde) crée un fichier de sauvegarde à garder de ton côté : ne le dépose pas ici.
 
 ## Règles retenues

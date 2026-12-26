@@ -262,10 +262,13 @@ dialog.prep-box{width:min(420px,calc(100vw - 48px))}
 .prep b{font-size:40px;font-weight:600;line-height:1;text-align:center}.prep span{font-size:20px}.prep small{display:block;font-size:15px;color:#B4B4BC}
 /* Effets des cartes */
 .colors{margin-bottom:14px}.colors .chip{display:flex;align-items:center;gap:8px;padding:0 13px}.colors i{width:15px;height:21px;border-radius:3px;box-shadow:inset 0 0 0 1px #ffffff66}
-.effect{display:grid;grid-template-columns:148px minmax(0,1fr);gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--rule)}
+.effect{display:grid;grid-template-columns:148px minmax(0,1fr) 72px;gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--rule)}
 .arts{display:flex;justify-content:center;gap:4px}.effect .top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .effect h3{font-size:18px;flex:1 1 auto}.when{font-size:14px;color:var(--dim);border:1px solid var(--rule);border-radius:20px;padding:1px 11px}
 .effect p{margin:4px 0 0;font-size:16px;line-height:23px}
+.snap{width:72px;height:72px;padding:0;border:1px dashed var(--edge);border-radius:var(--r-s);background:transparent;color:var(--dim);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.snap.full{border-style:solid}.snap img{width:100%;height:100%;object-fit:cover}
+.snap-view img{display:block;max-width:100%;max-height:50dvh;margin:0 auto;border-radius:var(--r-s)}
 
 /* Placement autour de la table */
 .seating{--seat:94px}

@@ -167,3 +167,14 @@ async function photoTx(mode, act) {
 }
 export const loadPhoto = () => photoTx('readonly', (s) => s.get('fond')).catch(() => null);
 export const savePhoto = (dataUrl) => photoTx('readwrite', (s) => (dataUrl ? s.put(dataUrl, 'fond') : s.delete('fond')));
+
+// Photos des fiches d'effets : même rangement, une clé « fiche:… » par fiche.
+const CARD = 'fiche:';
+export async function loadCardPhotos() {
+  try {
+    const range = IDBKeyRange.bound(CARD, CARD + '\uffff');
+    const [keys, values] = await Promise.all([photoTx('readonly', (s) => s.getAllKeys(range)), photoTx('readonly', (s) => s.getAll(range))]);
+    return new Map(keys.map((k, i) => [k.slice(CARD.length), values[i]]));
+  } catch { return new Map(); }
+}
+export const saveCardPhoto = (key, dataUrl) => photoTx('readwrite', (s) => (dataUrl ? s.put(dataUrl, CARD + key) : s.delete(CARD + key)));

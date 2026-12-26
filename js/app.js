@@ -1,6 +1,7 @@
 import { EXTENSIONS, MIN_PLAYERS, MAX_PLAYERS, MAX_SYMBOLS, TOKEN_VALUES, WONDERS, activeCategories, canTeam, drawWonders, isRecord, podium, tokenPoints, bestScience, cellPoints, results, leaderboard, nameKey } from './score.js';
 import { newGame, load, save, storage, SIDES, exportText, parseImport, mergeGames, unsaved, shouldRemind, loadPhoto, savePhoto } from './store.js';
 import { effectsPage } from './effects.js';
+import { shrink } from './photos.js';
 import { prepList } from './prep.js';
 import { art } from './art.js';
 import { sourceList } from './sources.js';
@@ -13,7 +14,7 @@ import { mosaic, opening, carve, section } from './motion.js';
 import { revealCards, setStill } from './reveal.js';
 import { h, icon, openDialog } from './dom.js';
 
-const VERSION = '1.10';
+const VERSION = '1.11';
 const OTHER = 'Autre merveille';
 
 const SYMBOLS = [
@@ -848,20 +849,6 @@ async function exportGames(say) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   exported();
   say('Fichier ' + name + ' créé dans les téléchargements.', true);
-}
-
-// Réduit la photo pour qu'elle reste légère : elle est floutée de toute façon.
-async function shrink(file) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = h('canvas', { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k) });
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.8);
-  } finally { URL.revokeObjectURL(url); }
 }
 
 async function applyLook() {

@@ -362,6 +362,7 @@ test('conflits maritimes : un joueur peut rester à l’écart', () => {
 });
 
 test('effets : fiches complètes, dessins connus, filtrées par extension', () => {
+  for (const g of GROUPS) assert.equal(new Set(g.list.map((e) => e[1])).size, g.list.length, 'titres uniques (clé des photos) : ' + g.id);
   for (const g of GROUPS) {
     assert.ok(effectsOf(g, g.ext ? [g.ext] : []).length, g.id);
     for (const [arts, title, body, look, when, ext] of g.list) {

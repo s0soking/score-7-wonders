@@ -1,4 +1,5 @@
 // Effets des cartes, résumés avec les mots de l'app. Aucun texte ni dessin repris du jeu.
+import { photoSlot } from './photos.js';
 import { h } from './dom.js';
 import { art } from './art.js';
 import { CARDS } from './sources.js';
@@ -98,7 +99,7 @@ export function effectsPage(state, extensions, every, change) {
   const used = state.all ? every : extensions, groups = GROUPS.filter((g) => !g.ext || used.includes(g.ext));
   const group = groups.find((g) => g.id === state.group) || groups[2];
   return [
-    h('p', { class: 'dim' }, 'Regarde la couleur de ta carte, puis cherche son symbole. En cas de doute, la feuille d’effets de ta boîte fait foi.'),
+    h('p', { class: 'dim' }, 'Regarde la couleur de ta carte, puis cherche son symbole. En cas de doute, la feuille d’effets de ta boîte fait foi. L’appareil photo permet de joindre ta propre photo du symbole : elle reste sur cet iPad.'),
     h('div', { class: 'chips colors', role: 'group', 'aria-label': 'Couleur de carte' }, groups.map((g) =>
       h('button', { type: 'button', class: 'chip', 'data-k': 'fx-' + g.id, 'aria-pressed': String(g === group), onclick: () => change({ group: g.id }) },
         h('i', { style: { background: g.color } }), g.name)),
@@ -106,6 +107,7 @@ export function effectsPage(state, extensions, every, change) {
     h('div', { class: 'effects' }, effectsOf(group, used).map(([arts, title, body, look, when]) => h('section', { class: 'effect' },
       h('div', { class: 'arts' }, arts.map((a) => { const [k, n] = a.split(':'); return art(k, n, 46); })),
       h('div', null, h('div', { class: 'top' }, h('h3', null, title), h('span', { class: 'when' }, when)),
-        h('p', null, body), h('p', { class: 'dim' }, h('b', null, 'Sur la carte : '), look + '.')))))
+        h('p', null, body), h('p', { class: 'dim' }, h('b', null, 'Sur la carte : '), look + '.')),
+      photoSlot(group.id + '/' + title, title))))
   ];
 }
