@@ -1,6 +1,6 @@
 // Mode hors ligne : tous les fichiers de l'app sont copiés sur l'iPad à la première ouverture.
 // VERSION est calculée par « npm run version » : à relancer après chaque modification, sinon l'iPad garde l'ancienne app.
-const VERSION = 'd1c5359d53';
+const VERSION = '0a7f62c176';
 const CACHE = 'score7w-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',

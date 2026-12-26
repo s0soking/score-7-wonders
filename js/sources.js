@@ -5,14 +5,15 @@ import { art } from './art.js';
 export const CARDS = { marron: '#7A5230', grise: '#7F858F', bleue: '#345C9C', jaune: '#A67C12', rouge: '#A03840', verte: '#2F7D57', violette: '#73509A', noire: '#060607' };
 const each = (names, points) => names.map((n) => [n, points]);
 
-// [dessin, ou cartes avec leurs points], texte, points, extensions nécessaires ('+' : au moins une).
+// [dessin, ou cartes avec leurs points], texte, points, extension nécessaire.
 const LIST = {
   mil: [
     [['victoire'], 'Conflit gagné contre un voisin', '+1, +3, +5'],
     [['defaite'], 'Conflit perdu', '−1'],
-    [['abordage'], 'Abordage gagné ou perdu', 'comme un conflit', 'armada'],
+    [['abordage'], 'Débarquement gagné ou perdu', 'comme un conflit', 'armada'],
     [[['noire', '']], 'Carte noire qui donne un jeton victoire', 'sa valeur', 'cities'],
     [['leader'], 'Leader qui donne un jeton victoire', 'celui de l’Âge', 'leaders'],
+    [['leader'], 'Leader d’un adversaire : tu défausses un jeton victoire', 'jeton perdu', 'leaders'],
     [['edifice'], 'Récompense d’un édifice', '+3 ou +5', 'edifice']
   ],
   coin: [
@@ -20,7 +21,7 @@ const LIST = {
   ],
   won: [
     [['etape'], 'Nombre dans la couronne de laurier, sur chaque étape construite', 'sa valeur'],
-    [['leader'], 'Leader confié à la Merveille Abou Simbel', '2 × son coût', 'leaders']
+    [['leader'], 'Leader confié à la Merveille Abou Simbel (6 si son coût dépend de l’Âge)', '2 × son coût', 'leaders']
   ],
   blue: [
     [[['bleue', '']], 'Nombre dans la couronne de laurier, sur chaque carte bleue', 'sa valeur'],
@@ -34,13 +35,7 @@ const LIST = {
     [[...each(['marron', 'bleue', 'jaune', 'rouge', 'verte'], 1), ['grise', 2]], 'Cartes de cette couleur chez tes deux voisins', 'par carte'],
     [each(['marron', 'grise', 'violette'], 1), 'Tes propres cartes de ces trois couleurs', 'par carte'],
     [['etape'], 'Étapes de Merveille, chez toi et chez tes voisins', '1 chacune'],
-    [['merveille'], 'Ta Merveille est entièrement construite', '7'],
-    [each(['noire'], 1), 'Cartes noires chez tes deux voisins', 'par carte', 'cities'],
-    [['leader'], 'Leaders recrutés par tes voisins', '1 chacun', 'leaders'],
-    [['pion'], 'Au moins un pion Participation de chaque Âge', '7', 'edifice'],
-    [each(['violette'], 3), 'Cartes violettes chez tes deux voisins', 'par carte', '+'],
-    [['victoire'], 'Jetons victoire de tes voisins', '1 chacun', '+'],
-    [['piece'], 'Lots de 3 pièces chez tes voisins', '1 par lot', '+']
+    [['merveille'], 'Ta Merveille est entièrement construite', '7']
   ],
   sci: [
     [[['verte', '']], 'Le symbole de chaque carte verte', '1 symbole'],
@@ -68,7 +63,7 @@ const LIST = {
     [[['noire', '']], 'Nombre dans la couronne de laurier, sur la carte', 'sa valeur'],
     [each(['noire'], 1), 'Tes cartes noires', 'par carte'],
     [['victoire'], 'Tes jetons victoire', '1 chacun'],
-    [['victoire'], 'Tes jetons victoire de la valeur montrée', 'selon la carte']
+    [['victoire'], 'Tes jetons victoire de la valeur montrée : +1, +3 ou +5', '2, 3 ou 4']
   ],
   debt: [
     [['dette'], 'Perte de pièces que tu n’as pas payée', '−1 par pièce', 'cities'],
@@ -80,18 +75,20 @@ const LIST = {
     [[['violette', '×2']], 'Édifice réussi : une carte violette comptée une 2e fois', 'ses points', 'edifice']
   ],
   nav: [
-    [['voilier'], '1er en force navale', '+3, +5, +7'],
-    [['voilier'], '2e en force navale', '+1, +3, +5'],
-    [['defaite'], 'Dernier en force navale', '−1, −2, −3']
+    [['voilier'], '1er en puissance maritime', '+3, +5, +7'],
+    [['voilier'], '2e en puissance maritime', '+1, +3, +5'],
+    [['defaite'], 'Dernier en puissance maritime', '−1, −2, −3']
   ],
   isl: [
     [['ile'], 'Nombre dans la couronne de laurier, sur l’île', 'sa valeur'],
-    [['ile'], 'Île qui compte toutes tes îles, elle comprise', '2 chacune']
+    [['ile'], 'Île qui compte toutes tes îles, elle comprise', '2 chacune'],
+    [['commerce'], 'Le double de ton niveau commercial, si c’est une île', '2 × niveau'],
+    [['points'], 'Tes cartes d’une couleur au choix, si c’est une île', '1 par carte']
   ]
 };
 
 export function sourcesOf(id, extensions) {
-  return LIST[id].filter(([, , , ext]) => !ext || (ext === '+' ? extensions.length > 0 : extensions.includes(ext)));
+  return LIST[id].filter(([, , , ext]) => !ext || extensions.includes(ext));
 }
 
 export const miniCards = (list) => list.map(([color, points]) => h('span', { class: 'mini', style: { background: CARDS[color] }, role: 'img', 'aria-label': `carte ${color}${points === '' ? '' : ' : ' + points}` }, String(points)));

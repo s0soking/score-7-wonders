@@ -13,7 +13,7 @@ import { mosaic, opening, carve, section } from './motion.js';
 import { revealCards, setStill } from './reveal.js';
 import { h, icon, openDialog } from './dom.js';
 
-const VERSION = '1.9';
+const VERSION = '1.10';
 const OTHER = 'Autre merveille';
 
 const SYMBOLS = [
@@ -311,24 +311,24 @@ function askWar(g, age, move) {
   const draw = () => {
     error.textContent = '';
     const pairs = conflictPairs(n, g.teams, dip);
-    const duel = (a, b, won, key, pick, extra) => h('div', { class: 'duel' + (extra ? ' extra' : ''), role: 'group', 'aria-label': `${extra ? 'Abordage, ' : ''}${name(a)} contre ${name(b)}` },
+    const duel = (a, b, won, key, pick, extra) => h('div', { class: 'duel' + (extra ? ' extra' : ''), role: 'group', 'aria-label': `${extra ? 'Débarquement, ' : ''}${name(a)} contre ${name(b)}` },
       [[a, name(a)], [-1, 'Égalité'], [b, name(b)]].map(([v, t]) =>
         h('button', { type: 'button', class: 'chip', 'data-k': `${key}:${v}`, 'aria-pressed': String(won === v), onclick: () => { pick(v); draw(); } }, t)), extra);
     list.replaceChildren(...pairs.map((pair) => {
       const k = pairKey(pair);
       return duel(pair.a, pair.b, picks[k], 'd' + k, (v) => { picks[k] = v; });
     }), ...(pairs.length ? [] : [h('p', null, 'Aucun conflit entre voisins pendant cet Âge.')]));
-    // Abordages : on désigne l'attaquant, puis sa cible, et le duel s'ajoute.
+    // Débarquements : on désigne l'attaquant, puis sa cible, et le duel s'ajoute.
     if (!g.extensions.includes('armada')) return;
-    boarding.replaceChildren(...(boards.length ? [h('p', null, 'Abordages')] : []), ...boards.map((x, i) => duel(x.a, x.b, x.w, 'b' + i, (v) => { x.w = v; },
-      h('button', { type: 'button', class: 'chip', 'data-k': 'b-rm' + i, 'aria-label': 'Retirer cet abordage', onclick: () => { boards.splice(i, 1); draw(); } }, '×'))),
+    boarding.replaceChildren(...(boards.length ? [h('p', null, 'Débarquements')] : []), ...boards.map((x, i) => duel(x.a, x.b, x.w, 'b' + i, (v) => { x.w = v; },
+      h('button', { type: 'button', class: 'chip', 'data-k': 'b-rm' + i, 'aria-label': 'Retirer ce débarquement', onclick: () => { boards.splice(i, 1); draw(); } }, '×'))),
     adding
-      ? h('div', null, h('p', null, adding.a === undefined ? 'Abordage : qui a joué la carte ?' : `Qui est visé par ${name(adding.a)} ?`),
+      ? h('div', null, h('p', null, adding.a === undefined ? 'Débarquement : qui a joué la carte ?' : `Qui est visé par ${name(adding.a)} ?`),
         h('div', { class: 'chips' }, g.players.map((pl, p) => p !== adding.a && h('button', { type: 'button', class: 'chip', 'data-k': 'b-who' + p, onclick: () => {
           if (adding.a === undefined) adding = { a: p }; else { boards.push({ a: adding.a, b: p }); adding = null; }
           draw();
-        } }, pl.name)), h('button', { type: 'button', class: 'chip', 'data-k': 'b-no', onclick: () => { adding = null; draw(); } }, 'Annuler l’abordage')))
-      : h('button', { type: 'button', class: 'chip', 'data-k': 'b-add', onclick: () => { adding = {}; draw(); } }, 'Ajouter un abordage'));
+        } }, pl.name)), h('button', { type: 'button', class: 'chip', 'data-k': 'b-no', onclick: () => { adding = null; draw(); } }, 'Annuler le débarquement')))
+      : h('button', { type: 'button', class: 'chip', 'data-k': 'b-add', onclick: () => { adding = {}; draw(); } }, 'Ajouter un débarquement'));
   };
   draw();
   const typed = g.players.some((_, p) => g.entries.mil[p] !== null && !g.tokens[p]);
@@ -344,7 +344,7 @@ function askWar(g, age, move) {
     typed && h('p', null, 'Un total tapé au pavé sera remplacé par les jetons.'), error), [
     { label: 'Donner les jetons', kind: 'solid', act: () => {
       const pairs = conflictPairs(n, g.teams, dip), left = pairs.filter((x) => picks[pairKey(x)] === undefined).length + boards.filter((x) => x.w === undefined).length;
-      if (adding) { error.textContent = 'Termine l’abordage, ou annule-le.'; return false; }
+      if (adding) { error.textContent = 'Termine le débarquement, ou annule-le.'; return false; }
       if (left) { error.textContent = left > 1 ? `Il reste ${left} duels à régler.` : 'Il reste 1 duel à régler.'; return false; }
       applyWar(g, age, { picks: Object.fromEntries(pairs.map((x) => [pairKey(x), picks[pairKey(x)]])), dip, boards });
       Object.assign(ui, { cat: 'mil', fresh: true, minus: false });
@@ -355,7 +355,7 @@ function askWar(g, age, move) {
   d.classList.add('wide', 'war');
 }
 
-// Force navale de chacun : l'app classe les joueurs et note les points.
+// Puissance maritime de chacun : l'app classe les joueurs et note les points.
 function askSea(g, age, move) {
   // Les forces augmentent d'un Âge à l'autre : on repart de celles du précédent.
   const saved = g.seas[age], base = saved || g.seas.slice(0, age).reverse().find(Boolean) || g.players.map(() => 0);
@@ -367,8 +367,8 @@ function askSea(g, age, move) {
     const force = h('b', null), gain = h('span', { class: 'gain', role: 'status' });
     const bump = (d) => { forces[p] = Math.max(0, Math.min(99, forces[p] + d)); draw(); };
     list.append(h('div', { class: 'symbol fleet' }, h('span', { class: 'who-sea' }, pl.name),
-      h('button', { type: 'button', 'data-k': 'sea-' + p, 'aria-label': 'Baisser la force navale de ' + pl.name, onclick: () => bump(-1) }, '−'), force,
-      h('button', { type: 'button', 'data-k': 'sea+' + p, 'aria-label': 'Augmenter la force navale de ' + pl.name, onclick: () => bump(1) }, '+'), gain));
+      h('button', { type: 'button', 'data-k': 'sea-' + p, 'aria-label': 'Baisser la puissance maritime de ' + pl.name, onclick: () => bump(-1) }, '−'), force,
+      h('button', { type: 'button', 'data-k': 'sea+' + p, 'aria-label': 'Augmenter la puissance maritime de ' + pl.name, onclick: () => bump(1) }, '+'), gain));
     return { force, gain };
   });
   const draw = () => {
@@ -376,8 +376,8 @@ function askSea(g, age, move) {
     rows.forEach((r, p) => { r.force.textContent = forces[p]; r.gain.textContent = pts[p] ? fmt(pts[p]).replace(/^(?=\d)/, '+') : out[p] ? '–' : '0'; r.gain.className = 'gain' + (pts[p] > 0 ? ' up' : pts[p] < 0 ? ' down' : ''); });
   };
   draw();
-  const d = openDialog(`Conflit naval de l’Âge ${['I', 'II', 'III'][age]} : quelle force ?`, h('div', null,
-    h('p', null, 'Compte les symboles navals de chacun : cartes, chantier naval, îles et Merveille.'), list,
+  const d = openDialog(`Conflit maritime de l’Âge ${['I', 'II', 'III'][age]} : quelle force ?`, h('div', null,
+    h('p', null, 'Compte les symboles maritimes de chacun : cartes, chantier naval, îles et Merveille.'), list,
     h('div', { class: 'dip' }, h('p', null, 'Une carte permet de ne pas participer :'), h('div', { class: 'chips' }, g.players.map((pl, p) => {
       const b = h('button', { type: 'button', class: 'chip', 'data-k': 'sea-out' + p, 'aria-pressed': String(out[p]), onclick: () => { out[p] = !out[p]; b.setAttribute('aria-pressed', String(out[p])); draw(); } }, pl.name);
       return b;

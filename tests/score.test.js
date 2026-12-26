@@ -175,8 +175,8 @@ test('tirage : Merveilles différentes, limitées aux extensions activées, avec
 
 test('tirage : équitable, chaque Merveille a la même chance pour le premier joueur', () => {
   const n = {};
-  for (let k = 0; k < 7000; k++) { const w = drawWonders(3, [])[0].wonder; n[w] = (n[w] || 0) + 1; }
-  assert.equal(Object.keys(n).length, 7);
+  for (let k = 0; k < 8000; k++) { const w = drawWonders(3, [])[0].wonder; n[w] = (n[w] || 0) + 1; }
+  assert.equal(Object.keys(n).length, 8);
   let day = 0;
   for (let k = 0; k < 2000; k++) day += drawWonders(7, []).filter((d) => d.side === 'jour').length;
   assert.ok(day > 6600 && day < 7400, 'jour : ' + day);
@@ -296,7 +296,7 @@ test('places : sens horaire, assise à la suite, échange et déplacement', () =
   assert.deepEqual(tapSeat({ seats: ['a', null], sel: 0 }, 1), { seats: [null, 'a'], sel: null });
 });
 
-test('conflits navals : classement et toutes les égalités du livret', () => {
+test('conflits maritimes : classement et toutes les égalités du livret', () => {
   assert.deepEqual([0, 1, 2].map((a) => navalPoints(a, [5, 2, 3, 0])), [[3, 0, 1, -1], [5, 0, 3, -2], [7, 0, 5, -3]]);
   assert.deepEqual(navalPoints(0, [4, 2, 1]), [3, 1, -1]);
   assert.deepEqual(navalPoints(2, [5, 5, 3, 1]), [5, 5, 0, -3], '1ers à égalité : jeton du 2e');
@@ -307,7 +307,7 @@ test('conflits navals : classement et toutes les égalités du livret', () => {
   assert.deepEqual(navalPoints(2, [2, 2, 2]), [0, 0, 0]);
 });
 
-test('conflits navals : points notés, Âge refait, ajouts à la main conservés', () => {
+test('conflits maritimes : points notés, Âge refait, ajouts à la main conservés', () => {
   const g = game(3);
   applySea(g, 0, [2, 1, 0]);
   applySea(g, 1, [2, 3, 1]);
@@ -321,7 +321,7 @@ test('conflits navals : points notés, Âge refait, ajouts à la main conservés
   assert.deepEqual(cleanGame(old).seas, [null, null, null]);
 });
 
-test('abordages : un jeton de plus, même en équipes et malgré Diplomatie', () => {
+test('débarquements : un jeton de plus, même en équipes et malgré Diplomatie', () => {
   const picks = { '1-2': 1, '3-0': -1 };
   assert.deepEqual(warTokens(4, true, { picks, dip: [], boards: [{ a: 0, b: 2, w: 0 }] }), [[1, 0], [2, 0], [0, 3], [0, 0]]);
   assert.deepEqual(warTokens(3, false, { picks: { '0-1': -1 }, dip: [2], boards: [{ a: 0, b: 2, w: 2 }, { a: 1, b: 2, w: -1 }] }), [[0, 1], [0, 0], [1, 0]]);
@@ -345,11 +345,11 @@ test('sources : chaque catégorie en a, avec des dessins connus, selon les exten
     for (const e of c.ext || []) assert.ok(sourcesOf(c.id, [e]).length, c.id + ' ' + e);
     for (const [art] of list) typeof art[0] === 'string' ? assert.ok(ART[art[0]], art[0]) : art.forEach(([k]) => assert.ok(CARDS[k], k));
   }
-  assert.equal(sourcesOf('gui', []).length, 4);
-  assert.ok(!sourcesOf('mil', []).some(([, t]) => /abordage/i.test(t)));
+  assert.equal(sourcesOf('gui', Object.keys(EXTENSIONS)).length, 4);
+  assert.ok(!sourcesOf('mil', []).some(([, t]) => /débarquement/i.test(t)));
 });
 
-test('conflits navals : un joueur peut rester à l’écart', () => {
+test('conflits maritimes : un joueur peut rester à l’écart', () => {
   assert.deepEqual(navalPoints(0, [-6, 3, 2, 1]), [0, 3, 1, -1]);
   assert.deepEqual(navalPoints(1, [4, 2, -1]), [5, -2, 0]);
   assert.deepEqual(navalPoints(1, [4, -3, -1]), [0, 0, 0]);

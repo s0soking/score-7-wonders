@@ -3,14 +3,14 @@
 export const EXTENSIONS = {
   leaders: { name: 'Leaders', adds: 'Ajoute la ligne Leaders' },
   cities: { name: 'Cities', adds: 'Ajoute les cartes noires et les dettes' },
-  armada: { name: 'Armada', adds: 'Ajoute les conflits navals et les îles' },
+  armada: { name: 'Armada', adds: 'Ajoute les conflits maritimes et les îles' },
   edifice: { name: 'Edifice', adds: 'Ajoute les dettes des édifices ratés' }
 };
 
 // Merveilles : une Merveille avec `ext` vient de la boîte de cette extension.
 export const WONDERS = [
   ...['Alexandrie', 'Babylone', 'Éphèse', 'Gizeh', 'Halicarnasse', 'Olympie', 'Rhodes'].map((name) => ({ name })),
-  { name: 'Abou Simbel', ext: 'leaders' }, { name: 'Byzance', ext: 'cities' }, { name: 'Carthage', ext: 'edifice' },
+  { name: 'Abou Simbel', ext: 'leaders' }, { name: 'Byzance', ext: 'cities' }, { name: 'Carthage' },
   { name: 'Pétra', ext: 'cities' }, { name: 'Rome', ext: 'leaders' }, { name: 'Syracuse', ext: 'armada' }, { name: 'Ur', ext: 'edifice' }
 ];
 
@@ -41,7 +41,7 @@ export const CATEGORIES = [
   { id: 'lead', label: 'Leaders', ext: ['leaders'] },
   { id: 'blk', label: 'Cartes noires', ext: ['cities'] },
   { id: 'debt', label: 'Dettes', ext: ['cities', 'edifice'] },
-  { id: 'nav', label: 'Conflits navals', ext: ['armada'] },
+  { id: 'nav', label: 'Conflits maritimes', ext: ['armada'] },
   { id: 'isl', label: 'Îles', ext: ['armada'] }
 ];
 

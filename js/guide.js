@@ -2,7 +2,7 @@
 import { TOKEN_VALUES, MAX_SYMBOLS, tokenPoints } from './score.js';
 
 const ROMAN = ['I', 'II', 'III'];
-// Conflits navals : jetons du 1er et du 2e selon l'Âge. Le dernier perd 1, 2 ou 3 points.
+// Conflits maritimes : jetons du 1er et du 2e selon l'Âge. Le dernier perd 1, 2 ou 3 points.
 const NAVAL = [[3, 1], [5, 3], [7, 5]];
 export const turns = (ext) => 6 + ext.includes('cities') + ext.includes('armada');
 
@@ -18,10 +18,10 @@ export function guideSteps(ext) {
     add('play' + n, age, `${t} tours, passez à ${side}`, [`Distribuez ${t + 1} cartes à chacun.`, `Après chaque tour, passez votre main à ${side}.`, 'Au dernier tour, jouez une carte et défaussez l’autre.',
       i === 2 && 'C’est l’Âge des guildes, les cartes violettes.', has('edifice') && 'En construisant une étape de Merveille, vous pouvez payer pour participer à l’édifice, une fois par Âge.', has('edifice') && has('armada') && 'Pour une même étape : l’édifice ou la flotte, pas les deux.']);
     if (has('edifice')) add('edi' + n, age, 'Vérifiez l’édifice', ['S’il reste un pion sur la carte, l’édifice échoue : ceux qui n’ont pas participé subissent la pénalité, avant les conflits.', 'Si la pénalité ou la récompense touche des jetons militaires, corrige-les sur la ligne militaire.', `Qui ne peut pas la payer en entier prend une dette de −${[2, 3, 5][i]}.`]);
-    add('mil' + n, age, 'Conflits militaires', [`Comparez votre force avec chaque voisin. Victoire : +${TOKEN_VALUES[i]}. Défaite : −1. Égalité : rien.`, has('cities') && 'Qui a un jeton Diplomatie doit l’utiliser, même s’il est le plus fort. Un seul par Âge : les autres attendent le suivant.', has('armada') && 'Un abordage ajoute un conflit contre le joueur désigné par la carte. Ajoute-le dans « Régler ».', 'Touche « Régler » et indique qui gagne : l’app donne les jetons.']);
-    if (has('armada')) add('nav' + n, age, 'Conflits navals', [`Comparez la force navale de tous les joueurs. 1er : +${NAVAL[i][0]}. 2e : +${NAVAL[i][1]}. Dernier : −${n}.`, 'Égalité pour la 1re place : chacun prend le jeton du 2e, et personne d’autre n’en gagne. Égalité pour la 2e place : aucun jeton. Tous à égalité : rien.', 'Touche « Régler » et indique la force de chacun : l’app classe et note les points.']);
+    add('mil' + n, age, 'Conflits militaires', [`Comparez votre force avec chaque voisin. Victoire : +${TOKEN_VALUES[i]}. Défaite : −1. Égalité : rien.`, has('cities') && 'Qui a un jeton Diplomatie doit l’utiliser, même s’il est le plus fort. Un seul par Âge : les autres attendent le suivant.', has('armada') && 'Un débarquement ajoute un conflit contre le joueur désigné par la carte. Ajoute-le dans « Régler ».', 'Touche « Régler » et indique qui gagne : l’app donne les jetons.']);
+    if (has('armada')) add('nav' + n, age, 'Conflits maritimes', [`Comparez la puissance maritime de tous les joueurs. 1er : +${NAVAL[i][0]}. 2e : +${NAVAL[i][1]}. Dernier : −${n}.`, 'Égalité pour la 1re place : chacun prend le jeton du 2e, et personne d’autre n’en gagne. Égalité pour la 2e place : aucun jeton. Tous à égalité : rien.', 'Touche « Régler » et indique la force de chacun : l’app classe et note les points.']);
   });
-  add('end', 'Fin de partie', 'Comptez vos points', ['Remplissez la feuille ligne par ligne. Touche le nom d’une catégorie pour savoir comment la compter.', 'Ensuite, touche « Terminer la partie ».']);
+  add('end', 'Fin de partie', 'Comptez vos points', ['Remplissez la feuille ligne par ligne. Touche le nom d’une catégorie pour savoir comment la compter.', 'Ensuite, touche « Terminer la partie ».']);
   return steps.map((s) => ({ ...s, more: s.more.filter(Boolean) }));
 }
 
@@ -40,7 +40,7 @@ export function conflictPairs(count, teams, dip = []) {
 export const pairKey = ({ a, b }) => a + '-' + b;
 
 // Jetons gagnés pendant un Âge : [victoires, défaites] par joueur. `war.picks` : gagnant de chaque paire, ou -1 pour une égalité.
-// `war.boards` (Armada) : abordages { a, b, w }, un conflit de plus entre a et b. Un seul jeton, même en équipes, et Diplomatie n'y change rien.
+// `war.boards` (Armada) : débarquements { a, b, w }, un conflit de plus entre a et b. Un seul jeton, même en équipes, et Diplomatie n'y change rien.
 export function warTokens(count, teams, war) {
   const got = Array.from({ length: count }, () => [0, 0]);
   if (!war) return got;
@@ -76,7 +76,7 @@ export function applyWar(game, age, { picks, dip, boards = [] }) {
   }
 }
 
-// Points navals d'un Âge, d'après la force de chacun. Chacun joue pour soi, même en équipes.
+// Points maritimes d'un Âge, d'après la force de chacun. Chacun joue pour soi, même en équipes.
 // Un nombre négatif (−force − 1) marque un joueur qui ne participe pas : il est ignoré du classement.
 export const seaForce = (x) => (x < 0 ? -x - 1 : x);
 export function navalPoints(age, all) {
@@ -93,7 +93,7 @@ export function navalPoints(age, all) {
   });
 }
 
-// Note les points navals d'un Âge. Refaire un Âge remplace son résultat et garde les points ajoutés à la main.
+// Note les points maritimes d'un Âge. Refaire un Âge remplace son résultat et garde les points ajoutés à la main.
 export function applySea(game, age, forces) {
   const zero = game.players.map(() => 0), old = game.seas[age], before = old ? navalPoints(age, old) : zero, after = navalPoints(age, forces);
   game.seas[age] = [...forces];
